@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "cn";
-import { ChevronsUpDown, LayoutDashboard, LogOut, Menu } from "lucide-react";
+import { ArrowLeftRight, ChevronsUpDown, History, LayoutDashboard, LogOut, MapPin, Menu, Package } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -24,6 +24,10 @@ type NavItem = { href: string; label: string; icon: typeof Menu; permission: Per
 
 const items: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "stock.view", phone: true },
+  { href: "/products", label: "Products", icon: Package, permission: "stock.view", phone: true },
+  { href: "/locations", label: "Locations", icon: MapPin, permission: "stock.view", phone: true },
+  { href: "/transfers", label: "Transfers", icon: ArrowLeftRight, permission: "stock.view" },
+  { href: "/history", label: "Stock history", icon: History, permission: "stock.view" },
 ];
 
 export type NavUser = { name: string; email: string; role: Role; company: string };

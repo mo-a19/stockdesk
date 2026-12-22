@@ -10,6 +10,7 @@ export default function NoAccessPage() {
   return (
     <Panel>
       <EmptyState
+        heading="h1"
         icon={Lock}
         title="Your role can't open that page"
         action={

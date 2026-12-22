@@ -7,6 +7,7 @@ export default function NotFound() {
   return (
     <main className="flex min-h-[60dvh] items-center justify-center">
       <EmptyState
+        heading="h1"
         icon={SearchX}
         title="We couldn't find that page"
         action={

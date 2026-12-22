@@ -1,8 +1,20 @@
 import { eq } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import type { Database } from "@/db";
-import { accounts, members, users, workspaces } from "@/db/schema";
+import {
+  accounts,
+  locations,
+  members,
+  products,
+  stockLevels,
+  stockMovements,
+  transferItems,
+  transfers,
+  users,
+  workspaces,
+} from "@/db/schema";
 import { DEMO_PASSWORD, demoUsers } from "@/lib/demo";
+import { simulateDemo } from "./simulate";
 
 export const DEMO_WORKSPACE_ID = "d3a00000-0000-4000-8000-000000000001";
 
@@ -34,5 +46,16 @@ export async function restoreDemo(db: Database): Promise<void> {
     await tx
       .insert(members)
       .values(demoUsers.map((user) => ({ workspaceId: DEMO_WORKSPACE_ID, userId: user.id, role: user.role })));
+
+    const data = simulateDemo(DEMO_WORKSPACE_ID, new Date());
+    await tx.insert(locations).values(data.locations);
+    await tx.insert(products).values(data.products);
+    await tx.insert(stockLevels).values(data.stockLevels);
+    await tx.insert(transfers).values(data.transfers);
+    await tx.insert(transferItems).values(data.transferItems);
+    // In parts, because one statement can only have a limited number of values.
+    for (let i = 0; i < data.stockMovements.length; i += 500) {
+      await tx.insert(stockMovements).values(data.stockMovements.slice(i, i + 500));
+    }
   });
 }

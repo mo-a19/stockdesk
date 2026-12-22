@@ -5,7 +5,7 @@ import type { Ctx } from "./context";
 import { AppError, type FieldErrors } from "./errors";
 import { getSession } from "./session";
 
-export type ActionResult<T = undefined> =
+export type ActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string; fieldErrors?: FieldErrors };
 

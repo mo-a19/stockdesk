@@ -8,6 +8,7 @@ export default function AppError({ reset }: { error: Error & { digest?: string }
   return (
     <Panel>
       <EmptyState
+        heading="h1"
         icon={TriangleAlert}
         title="This page didn't load"
         action={<Button onClick={reset}>Try again</Button>}

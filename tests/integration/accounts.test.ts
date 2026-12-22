@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "@/db";
-import { members, rateLimits, users, workspaces } from "@/db/schema";
+import { members, products, rateLimits, stockLevels, stockMovements, users, workspaces } from "@/db/schema";
 import { DEMO_WORKSPACE_ID, restoreDemo } from "@/server/demo/seed";
 import { clearRateLimit, hitRateLimit } from "@/server/rate-limit";
 import { createWorkspace, findMembership } from "@/server/services/workspaces";
@@ -65,5 +65,32 @@ describe("demo restore", () => {
     expect(demo).toMatchObject({ name: "Fernhill Supply Co.", isDemo: true });
     expect(await db.select().from(members).where(eq(members.workspaceId, DEMO_WORKSPACE_ID))).toHaveLength(3);
     expect((await findMembership(db, other.userId))?.workspace.name).toBe("Real Company");
+  });
+
+  it("creates history that matches the stock exactly", async () => {
+    await restoreDemo(db);
+    const rows = await db.select().from(products).where(eq(products.workspaceId, DEMO_WORKSPACE_ID));
+    const levels = await db.select().from(stockLevels).where(eq(stockLevels.workspaceId, DEMO_WORKSPACE_ID));
+    const history = await db
+      .select()
+      .from(stockMovements)
+      .where(eq(stockMovements.workspaceId, DEMO_WORKSPACE_ID))
+      .orderBy(stockMovements.sequence);
+    expect(rows).toHaveLength(40);
+
+    for (const product of rows) {
+      const moves = history.filter((m) => m.productId === product.id);
+      expect(moves.reduce((sum, m) => sum + m.quantityChange, 0), product.name).toBe(product.totalQuantity);
+      expect(moves.reduce((sum, m) => sum + m.valueChangeMinor, 0n), product.name).toBe(product.stockValueMinor);
+      for (const level of levels.filter((l) => l.productId === product.id)) {
+        const last = moves.filter((m) => m.locationId === level.locationId).at(-1);
+        expect(last?.quantityAfter, product.name).toBe(level.quantity);
+      }
+    }
+    // The page sorts by time, so time and saved order must agree.
+    const byTime = history.toSorted((a, b) => +a.createdAt - +b.createdAt || a.sequence - b.sequence);
+    const perShelf = (list: typeof history) => list.filter((m) => m.productId === rows[0].id).map((m) => m.id);
+    expect(perShelf(byTime)).toEqual(perShelf(history));
+    expect(history.every((m) => m.createdAt <= new Date())).toBe(true);
   });
 });

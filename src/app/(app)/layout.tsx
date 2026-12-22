@@ -18,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mx-auto max-w-6xl">
           {workspace.isDemo && (
             <p className="mb-6 rounded-lg bg-warning-soft px-4 py-2.5 text-sm text-warning">
-              This is the shared demo company. Change anything you like: it goes back to normal every day.
+              Shared demo company. Changes are reset every day.
             </p>
           )}
           {children}

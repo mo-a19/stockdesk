@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Database } from "@/db";
-import { members, type Role, type Workspace, workspaces } from "@/db/schema";
+import { locations, members, type Role, type Workspace, workspaces } from "@/db/schema";
 import { AppError, isUniqueViolation } from "../errors";
 
 export async function findMembership(
@@ -15,7 +15,7 @@ export async function findMembership(
   return row ?? null;
 }
 
-/** Creates a company and makes the given user its admin. */
+/** Creates a company with its first location, and makes the given user its admin. */
 export async function createWorkspace(
   db: Database,
   input: { userId: string; companyName: string },
@@ -26,6 +26,8 @@ export async function createWorkspace(
       await tx
         .insert(members)
         .values({ workspaceId: workspace.id, userId: input.userId, role: "admin" });
+      // Stock always needs a place, so every company starts with one.
+      await tx.insert(locations).values({ workspaceId: workspace.id, name: "Main stockroom" });
       return workspace;
     });
   } catch (error) {

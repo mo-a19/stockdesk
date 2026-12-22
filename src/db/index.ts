@@ -32,9 +32,10 @@ export async function connect(
     if (process.env.VERCEL) {
       throw new Error("DATABASE_URL is not set. Add it in the Vercel project settings.");
     }
-    const dir = path.join(process.cwd(), ".data", "pglite");
+    // The end-to-end tests use another folder, so they never touch your own data.
+    const dir = path.join(process.cwd(), ".data", process.env.LOCAL_DB_NAME || "pglite");
     mkdirSync(path.dirname(dir), { recursive: true });
-    const unlock = lockLocalDatabase(path.join(process.cwd(), ".data", "pglite.lock"));
+    const unlock = lockLocalDatabase(`${dir}.lock`);
     const { PGlite } = await import("@electric-sql/pglite");
     const { drizzle } = await import("drizzle-orm/pglite");
     const { migrate } = await import("drizzle-orm/pglite/migrator");

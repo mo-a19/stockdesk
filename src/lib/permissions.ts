@@ -4,7 +4,7 @@ import type { Role } from "@/db/schema";
 const rules = {
   "stock.view": ["admin", "manager", "staff"],
   "stock.adjust": ["admin", "manager", "staff"],
-  "stock.transfer": ["admin", "manager", "staff"],
+  "stock.transfer": ["admin", "manager"],
   "orders.receive": ["admin", "manager", "staff"],
   "products.manage": ["admin", "manager"],
   "locations.manage": ["admin", "manager"],

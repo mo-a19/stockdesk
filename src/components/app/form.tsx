@@ -140,7 +140,7 @@ export function SubmitButton({
   ...props
 }: ComponentProps<typeof Button> & { pending: boolean }) {
   return (
-    <Button type="submit" disabled={pending || props.disabled} aria-busy={pending} {...props}>
+    <Button type="submit" aria-busy={pending} {...props} disabled={pending || props.disabled}>
       {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
       {children}
     </Button>

@@ -62,16 +62,19 @@ export function EmptyState({
   title,
   children,
   action,
+  heading: Title = "p",
 }: {
   icon: LucideIcon;
   title: string;
+  /** Use "h1" when this is the only thing on the page. */
+  heading?: "p" | "h1";
   children?: React.ReactNode;
   action?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col items-center px-6 py-12 text-center">
       <Icon className="size-8 text-muted-foreground" strokeWidth={1.5} aria-hidden="true" />
-      <p className="mt-3 font-semibold">{title}</p>
+      <Title className="mt-3 font-semibold">{title}</Title>
       {children && <p className="mt-1 max-w-sm text-muted-foreground">{children}</p>}
       {action && <div className="mt-4 flex flex-wrap justify-center gap-2">{action}</div>}
     </div>

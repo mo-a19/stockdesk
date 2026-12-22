@@ -13,8 +13,11 @@ export type SessionUser = { id: string; name: string; email: string };
 export type AppSession = { ctx: Ctx; user: SessionUser; workspace: Workspace };
 
 export const getUser = cache(async (): Promise<SessionUser | null> => {
+  // Read the request first. This tells Next.js to run the page per visitor,
+  // so building the app never needs a database.
+  const requestHeaders = await headers();
   const auth = await getAuth();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: requestHeaders });
   return session ? { id: session.user.id, name: session.user.name, email: session.user.email } : null;
 });
 

@@ -5,8 +5,9 @@ import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
-    <main className="flex min-h-[60dvh] items-center justify-center">
+    <div className="flex min-h-[60dvh] items-center justify-center">
       <EmptyState
+        heading="h1"
         icon={SearchX}
         title="We couldn't find that page"
         action={
@@ -17,6 +18,6 @@ export default function NotFound() {
       >
         The link may be old, or the item may have been removed.
       </EmptyState>
-    </main>
+    </div>
   );
 }
