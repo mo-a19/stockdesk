@@ -1,0 +1,115 @@
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import * as schema from "./schema";
+
+/** One type for every driver, and for transactions too. */
+export type Database = PgDatabase<PgQueryResultHKT, typeof schema>;
+
+export type Connection = { db: Database; close: () => Promise<void>; driver: Driver };
+type Driver = "pglite" | "neon" | "postgres";
+
+const migrationsFolder = path.join(process.cwd(), "drizzle");
+
+function pickDriver(url: string | undefined): Driver {
+  if (!url) return "pglite";
+  return new URL(url).hostname.endsWith(".neon.tech") ? "neon" : "postgres";
+}
+
+/**
+ * Opens a database connection.
+ * - no DATABASE_URL: PGlite, saved in .data/pglite
+ * - a Neon address: Neon's WebSocket driver, which supports real transactions
+ * - anything else: the normal Postgres driver (Docker, tests)
+ */
+export async function connect(
+  url: string | undefined,
+  options: { migrate?: boolean } = {},
+): Promise<Connection> {
+  const driver = pickDriver(url);
+
+  if (driver === "pglite") {
+    if (process.env.VERCEL) {
+      throw new Error("DATABASE_URL is not set. Add it in the Vercel project settings.");
+    }
+    const dir = path.join(process.cwd(), ".data", "pglite");
+    mkdirSync(path.dirname(dir), { recursive: true });
+    const unlock = lockLocalDatabase(path.join(process.cwd(), ".data", "pglite.lock"));
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { drizzle } = await import("drizzle-orm/pglite");
+    const { migrate } = await import("drizzle-orm/pglite/migrator");
+    const client = await PGlite.create(dir);
+    const db = drizzle(client, { schema });
+    // The local database always stays up to date by itself.
+    await migrate(db, { migrationsFolder });
+    return {
+      driver,
+      db: db as unknown as Database,
+      close: async () => {
+        await client.close();
+        unlock();
+      },
+    };
+  }
+
+  if (driver === "neon") {
+    const { Pool, neonConfig } = await import("@neondatabase/serverless");
+    const { drizzle } = await import("drizzle-orm/neon-serverless");
+    if (typeof WebSocket === "undefined") {
+      neonConfig.webSocketConstructor = (await import("ws")).default;
+    }
+    const pool = new Pool({ connectionString: url });
+    const db = drizzle(pool, { schema });
+    if (options.migrate) {
+      const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
+      await migrate(db, { migrationsFolder });
+    }
+    return { driver, db: db as unknown as Database, close: () => pool.end() };
+  }
+
+  const { Pool } = await import("pg");
+  const { drizzle } = await import("drizzle-orm/node-postgres");
+  const pool = new Pool({ connectionString: url, max: 10 });
+  const db = drizzle(pool, { schema });
+  if (options.migrate) {
+    const { migrate } = await import("drizzle-orm/node-postgres/migrator");
+    await migrate(db, { migrationsFolder });
+  }
+  return { driver, db: db as unknown as Database, close: () => pool.end() };
+}
+
+/** PGlite files can be opened by one program at a time. A second one could damage them. */
+function lockLocalDatabase(file: string): () => void {
+  if (existsSync(file)) {
+    const pid = Number(readFileSync(file, "utf8"));
+    if (pid && pid !== process.pid && isRunning(pid)) {
+      throw new Error(
+        `The local database is already open in another program (process ${pid}). Stop the running app first, then try again.`,
+      );
+    }
+  }
+  writeFileSync(file, String(process.pid));
+  const unlock = () => rmSync(file, { force: true });
+  process.once("exit", unlock);
+  return unlock;
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Kept on globalThis so hot reloading in development does not open it twice.
+const store = globalThis as unknown as { __stockdeskDb?: Promise<Connection> };
+
+export async function getDb(): Promise<Database> {
+  store.__stockdeskDb ??= connect(process.env.DATABASE_URL || undefined).catch((error) => {
+    store.__stockdeskDb = undefined;
+    throw error;
+  });
+  return (await store.__stockdeskDb).db;
+}
