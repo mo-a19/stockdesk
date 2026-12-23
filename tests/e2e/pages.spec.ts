@@ -154,3 +154,12 @@ test("works with only a keyboard", async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(adjust).toBeFocused();
 });
+
+test("the cost example on the home page follows its sliders", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("Together $709.80.")).toBeVisible();
+  await page.getByLabel("Shipping").fill("0");
+  await page.getByLabel("Import duty").fill("0");
+  await expect(page.getByText("Together $544.80.")).toBeVisible();
+  await expect(page.getByText("$21.80", { exact: true })).toBeVisible();
+});
