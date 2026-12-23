@@ -77,7 +77,7 @@ function Count({ value }: { value: number }) {
 export function Sidebar({ user }: { user: NavUser }) {
   const nav = useNav(user);
   return (
-    <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground md:flex">
+    <aside aria-label="Sidebar" className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground md:flex">
       <Link href="/dashboard" className="px-5 pt-5 pb-1 text-sidebar-accent-foreground">
         <Logo />
       </Link>

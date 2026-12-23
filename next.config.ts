@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/orders/*/pdf": ["./node_modules/@fontsource/noto-sans/files/noto-sans-{latin,latin-ext,greek,cyrillic}-{400,600}-normal.woff"],
   },
+  // Local data and tests are never part of the deployed app.
+  outputFileTracingExcludes: {
+    "/**": ["./.data/**", "./.env*", "./.claude/**", "./tests/**", "./test-results/**", "./docs/**"],
+  },
   poweredByHeader: false,
   devIndicators: false,
   turbopack: {

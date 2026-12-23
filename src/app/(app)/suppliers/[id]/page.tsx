@@ -18,7 +18,7 @@ import { requirePageAccess } from "@/server/session";
 
 export const metadata: Metadata = { title: "Supplier" };
 
-const link = "break-words text-primary hover:underline";
+const link = "inline-block py-0.5 break-words text-primary hover:underline";
 
 export default async function SupplierPage({ params }: { params: Promise<{ id: string }> }) {
   const { ctx, workspace } = await requirePageAccess("suppliers.manage");

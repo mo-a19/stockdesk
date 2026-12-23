@@ -59,7 +59,13 @@ export async function connect(
     if (typeof WebSocket === "undefined") {
       neonConfig.webSocketConstructor = (await import("ws")).default;
     }
-    const pool = new Pool({ connectionString: url });
+    const pool = new Pool({ connectionString: url, max: 10, idleTimeoutMillis: 5000 });
+    pool.on("error", reportLostConnection);
+    if (process.env.VERCEL) {
+      // Vercel pauses the app between visits. This closes unused connections before it does.
+      const { attachDatabasePool } = await import("@vercel/functions");
+      attachDatabasePool(pool);
+    }
     const db = drizzle(pool, { schema });
     if (options.migrate) {
       const { migrate } = await import("drizzle-orm/neon-serverless/migrator");
@@ -71,12 +77,21 @@ export async function connect(
   const { Pool } = await import("pg");
   const { drizzle } = await import("drizzle-orm/node-postgres");
   const pool = new Pool({ connectionString: url, max: 10 });
+  pool.on("error", reportLostConnection);
   const db = drizzle(pool, { schema });
   if (options.migrate) {
     const { migrate } = await import("drizzle-orm/node-postgres/migrator");
     await migrate(db, { migrationsFolder });
   }
   return { driver, db: db as unknown as Database, close: () => pool.end() };
+}
+
+/**
+ * Databases close unused connections, for example when Neon goes to sleep. The pool
+ * opens a new one by itself, but without this listener the app would stop.
+ */
+function reportLostConnection(error: Error) {
+  console.warn(`An unused database connection was closed: ${error.message}`);
 }
 
 /** PGlite files can be opened by one program at a time. A second one could damage them. */

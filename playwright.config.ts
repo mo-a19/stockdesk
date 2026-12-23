@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = 3100;
 
 // Runs against the production build with its own database. Run `npm run build` first.
+// Set E2E_DATABASE_URL to an empty test database to use a Postgres server instead of PGlite.
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 90_000,
@@ -18,6 +19,6 @@ export default defineConfig({
     command: `node -e "fs.rmSync('.data/e2e',{recursive:true,force:true})" && npm run db:seed && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     timeout: 90_000,
-    env: { LOCAL_DB_NAME: "e2e", DATABASE_URL: "", CRON_SECRET: "e2e-secret", BETTER_AUTH_URL: `http://localhost:${PORT}` },
+    env: { LOCAL_DB_NAME: "e2e", DATABASE_URL: process.env.E2E_DATABASE_URL ?? "", CRON_SECRET: "e2e-secret", BETTER_AUTH_URL: `http://localhost:${PORT}` },
   },
 });

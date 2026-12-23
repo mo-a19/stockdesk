@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 
 const sizes = { desktop: { width: 1280, height: 800 }, phone: { width: 375, height: 812 } };
@@ -63,11 +64,13 @@ const runs = Object.entries(sizes).flatMap(([size, viewport]) =>
 );
 
 for (const { size, viewport, area, pages } of runs) {
-  test(`${area} pages fit and load without errors on ${size}`, async ({ page }, info) => {
+  test(`${area} pages fit, load and are accessible on ${size}`, async ({ page }, info) => {
     const problems: string[] = [];
     page.on("console", (message) => message.type() === "error" && problems.push(`${page.url()}: ${message.text()}`));
     page.on("pageerror", (error) => problems.push(`${page.url()}: ${error.message}`));
     await page.setViewportSize(viewport);
+    // Desktop is checked in light colours and phone in dark ones.
+    await page.emulateMedia({ colorScheme: size === "phone" ? "dark" : "light" });
 
     async function check(path: string, name: string) {
       await page.goto(path);
@@ -75,6 +78,12 @@ for (const { size, viewport, area, pages } of runs) {
       await page.waitForLoadState("networkidle");
       const extra = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(extra, `${path} scrolls sideways`).toBeLessThanOrEqual(0);
+      const { violations } = await new AxeBuilder({ page })
+        .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
+        .analyze();
+      for (const { id, nodes } of violations) {
+        problems.push(`${path} ${id}: ${nodes.map((node) => `${node.target} ${node.any[0]?.message ?? ""}`).join(" | ")}`);
+      }
       await page.screenshot({ path: info.outputPath(`${name}.png`) });
     }
 
@@ -119,4 +128,29 @@ test("staff can adjust stock but can't manage products", async ({ page }) => {
   await page.goto("/products/d3a00000-0000-4000-8000-000200000001");
   await expect(page.getByRole("button", { name: "Adjust stock" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
+});
+
+test("works with only a keyboard", async ({ page }) => {
+  await page.goto("/login");
+  const demo = page.getByRole("button", { name: "Admin", exact: true });
+  for (let i = 0; i < 15 && !(await demo.evaluate((el) => el === document.activeElement)); i++) {
+    await page.keyboard.press("Tab");
+  }
+  await page.keyboard.press("Enter");
+  await page.waitForURL("**/dashboard");
+
+  await page.goto("/products/d3a00000-0000-4000-8000-000200000001");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("main")).toBeFocused();
+
+  const adjust = page.getByRole("button", { name: "Adjust stock" });
+  await adjust.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(adjust).toBeFocused();
 });

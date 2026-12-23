@@ -1,9 +1,11 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
+import { connect as openSocket, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { neonConfig } from "@neondatabase/serverless";
 import { Client } from "pg";
+import { WebSocketServer, createWebSocketStream } from "ws";
 import { connect } from "@/db";
 
 /**
@@ -13,8 +15,11 @@ import { connect } from "@/db";
  * The programs come from the free `embedded-postgres` package. They are opened
  * through a link in the temp folder, because Windows can't open files whose
  * full path is longer than 260 characters.
+ *
+ * With "neon" the app uses Neon's own driver, the one it uses in production.
+ * That driver talks through a WebSocket, so a small bridge passes it on.
  */
-export async function startPostgres() {
+export async function startPostgres(driver: "postgres" | "neon" = "postgres") {
   const folder = mkdtempSync(path.join(tmpdir(), "sd-pg-"));
   const link = path.join(folder, "pg");
   const data = path.join(folder, "data");
@@ -46,11 +51,15 @@ export async function startPostgres() {
 
   try {
     await waitUntilReady(url, server);
-    const connection = await connect(url, { migrate: true });
+    const bridge = driver === "neon" ? await startBridge(port) : null;
+    const connection = await connect(bridge ? url.replace("127.0.0.1", "local.neon.tech") : url, { migrate: true });
+    if (connection.driver !== driver) throw new Error(`Expected ${driver}, got ${connection.driver}`);
     return {
       db: connection.db,
+      url,
       stop: async () => {
         await connection.close();
+        bridge?.close();
         await stop();
       },
     };
@@ -58,6 +67,24 @@ export async function startPostgres() {
     await stop();
     throw error;
   }
+}
+
+/** Does what Neon's servers do: accepts a WebSocket and passes everything on to Postgres. */
+async function startBridge(port: number) {
+  const server = new WebSocketServer({ port: 0, host: "127.0.0.1" });
+  await new Promise((resolve) => server.once("listening", resolve));
+  server.on("connection", (client) => {
+    const web = createWebSocketStream(client);
+    const database = openSocket(port, "127.0.0.1");
+    web.pipe(database).pipe(web);
+    web.on("error", () => database.destroy());
+    database.on("error", () => client.terminate());
+  });
+  const { port: bridgePort } = server.address() as { port: number };
+  neonConfig.wsProxy = () => `127.0.0.1:${bridgePort}`;
+  neonConfig.useSecureWebSocket = false;
+  neonConfig.pipelineConnect = false;
+  return server;
 }
 
 async function programFolder(): Promise<string> {

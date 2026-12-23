@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </a>
       <Sidebar user={navUser} />
       <PhoneHeader user={navUser} />
-      <main id="main" className="px-4 pt-6 pb-28 md:ml-60 md:px-8 md:pt-8 md:pb-12">
+      <main id="main" tabIndex={-1} className="outline-none px-4 pt-6 pb-28 md:ml-60 md:px-8 md:pt-8 md:pb-12">
         <div className="mx-auto max-w-6xl">
           {workspace.isDemo && (
             <p className="mb-6 rounded-lg bg-warning-soft px-4 py-2.5 text-sm text-warning">

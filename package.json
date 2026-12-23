@@ -20,6 +20,7 @@
     "@fontsource/noto-sans": "^5.3.1",
     "@neondatabase/serverless": "^1.2.2",
     "@react-pdf/renderer": "^4.9.2",
+    "@vercel/functions": "^4.0.7",
     "better-auth": "^1.7.31",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -40,6 +41,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "1.66",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^24",
@@ -67,5 +69,8 @@
       "esbuild": "$esbuild"
     }
   },
-  "type": "module"
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  }
 }
