@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         className="sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] flex-col overflow-hidden rounded-3xl bg-(--tint-sky) pt-14 pl-14 lg:flex"
       >
         <p className="max-w-md pr-10 text-4xl leading-tight font-semibold tracking-tight text-balance">
-          Run your stockroom without the spreadsheet
+          Know what to order, when, and what it really costs
         </p>
         <p className="mt-4 pr-10">A personal demo project. All companies and people are made up.</p>
         <Screenshot

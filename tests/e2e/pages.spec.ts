@@ -93,7 +93,7 @@ for (const { size, viewport, area, pages } of runs) {
     if (area === "purchasing") {
       // The demo always has something to order, so visitors can try this.
       await page.goto("/low-stock");
-      await expect(page.getByRole("button", { name: "Create 3 draft orders" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Create 4 draft orders" })).toBeVisible();
     }
     // The page for a missing product is a real 404, which the browser logs.
     expect(problems.filter((p) => !p.includes("404"))).toEqual([]);

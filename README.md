@@ -1,6 +1,6 @@
 # StockDesk
 
-Inventory and purchase orders for a small business that buys from suppliers and keeps stock in more than one place.
+Tells a small business what to order, when, and what it really costs. Inventory and purchase orders for shops that buy from suppliers and keep stock in more than one place.
 
 This is a personal demo project, not client work. All companies and people in it are made up.
 
@@ -13,7 +13,8 @@ This is a personal demo project, not client work. All companies and people in it
 - **Suppliers:** contacts, lead time, what they sell and at what price, and past orders.
 - **Purchase orders:** draft, approved, sent, partly received, received or cancelled, with a PDF to send.
 - **Receiving:** receive everything or a part. Shipping and duty are shared across the items by value.
-- **Low stock:** a warning in the app, and one button that writes draft orders grouped by supplier.
+- **Reorder forecast:** the day a product runs out, the last good day to order, and how many.
+- **Low stock:** a warning at the reorder level, or earlier when a new delivery would come too late. One button writes draft orders grouped by supplier.
 - **Stock history:** who changed what, when and why, with the quantity before and after.
 - **Reports:** stock value, spending by supplier, and fast and slow movers, all with CSV export.
 - **Team:** invite links and three roles. Each sign-up gets its own separate company.
@@ -120,6 +121,7 @@ How it keeps the numbers right:
 - **No double saving.** Every form has its own ID. Sending the same delivery twice adds the stock once.
 - **Whole cents.** Money is stored as whole numbers of the smallest unit, never as decimals that can drift.
 - **Exact cost sharing.** Shipping and duty are shared by value. Leftover cents go to the items with the largest remainders, so the parts always add up to the total.
+- **Honest forecasts.** The speed comes from stock sold or used in the last 8 weeks, without the days it was out of stock. Damaged, lost and moved stock doesn't count. With less than two weeks in stock, or sales on only one day, there is no forecast.
 - **Average cost** is stock value divided by quantity, including shipping and duty.
 - **Fixed history.** A database trigger refuses edits to stock history and deliveries.
 - **Separate companies.** Every query is limited to one company, and links between tables include the company, so the database refuses to mix them.
@@ -166,5 +168,6 @@ Using your own domain? Also set `BETTER_AUTH_URL` to its full address, such as `
 - The app sends no email. You copy invite links yourself, and there is no "forgot password".
 - A login belongs to one company.
 - Quantities are whole units.
+- The forecast expects sales to go on as in the last 8 weeks. It doesn't know about seasons.
 - The currency can't change once a company has products.
 - Vercel calls Cron Jobs a legacy feature that it will move to its newer Schedules. It works today on all plans.

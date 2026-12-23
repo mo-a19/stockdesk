@@ -4,7 +4,10 @@ import Link from "next/link";
 import { LowStockForm } from "@/components/app/low-stock-form";
 import { EmptyState, PageHeader, Panel } from "@/components/app/page";
 import { StockBadge, StockGauge } from "@/components/app/stock";
+import { Badge } from "@/components/ui/badge";
 import { getDb } from "@/db";
+import { lastsLong } from "@/lib/forecast";
+import { formatDay } from "@/lib/orders";
 import { can } from "@/lib/permissions";
 import { formatQuantity } from "@/lib/stock";
 import { listActiveLocations } from "@/server/services/locations";
@@ -17,6 +20,8 @@ export default async function LowStockPage() {
   const { ctx } = await requireSession();
   const db = await getDb();
   const products = await listLowStock(db, ctx);
+  const low = products.filter((product) => product.low).length;
+  const soon = products.length - low;
   const canOrder = can(ctx.role, "orders.manage");
   const toOrder = products.filter((product) => product.suggested > 0);
   const covered = products.filter((product) => product.suggested <= 0);
@@ -37,14 +42,20 @@ export default async function LowStockPage() {
         title="Low stock"
         description={
           products.length === 0
-            ? "Products that reach their reorder level."
-            : `${products.length} ${products.length === 1 ? "product is" : "products are"} at the reorder level or below.`
+            ? "Products that reach their reorder level or run out soon."
+            : [
+                low > 0 && `${low} ${low === 1 ? "product is" : "products are"} at the reorder level or below.`,
+                soon > 0 &&
+                  `${soon}${low > 0 ? " more" : ""} could run out before a new delivery arrives.`,
+              ]
+                .filter(Boolean)
+                .join(" ")
         }
       />
       {products.length === 0 && (
         <Panel>
           <EmptyState icon={CircleCheck} title="Nothing is running low">
-            Set a reorder level on a product to be warned here in time.
+            Products show up here at their reorder level, or when they would run out before a new delivery arrives.
           </EmptyState>
         </Panel>
       )}
@@ -99,7 +110,12 @@ function LowList({ products, showSuggestion }: { products: LowStockProduct[]; sh
           >
             <span className="min-w-0">
               <span className="block font-medium">{product.name}</span>
-              <span className="font-mono text-xs text-muted-foreground">{product.sku}</span>
+              <span className="block font-mono text-xs text-muted-foreground">{product.sku}</span>
+              {product.forecast && product.totalQuantity > 0 && !lastsLong(product.forecast) && (
+                <span className="mt-1 block text-sm">
+                  Runs out around {formatDay(product.forecast.runsOutOn)}
+                </span>
+              )}
             </span>
             <span className="order-last col-span-2 md:order-none md:col-span-1">
               <span className="mb-1.5 block text-sm tabular-nums">
@@ -111,7 +127,11 @@ function LowList({ products, showSuggestion }: { products: LowStockProduct[]; sh
               <StockGauge quantity={product.totalQuantity} reorderLevel={product.reorderLevel} />
             </span>
             <span className="hidden md:block">
-              <StockBadge quantity={product.totalQuantity} reorderLevel={product.reorderLevel} />
+              {product.low ? (
+                <StockBadge quantity={product.totalQuantity} reorderLevel={product.reorderLevel} />
+              ) : (
+                <Badge className="bg-warning-soft text-warning">Runs out soon</Badge>
+              )}
             </span>
             <span className="text-right">
               {showSuggestion && <span className="block font-semibold">Order {formatQuantity(product.suggested)}</span>}

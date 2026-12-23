@@ -2,12 +2,12 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/db";
-import { receiptItems, receipts } from "@/db/schema";
+import { products, receiptItems, receipts, stockMovements } from "@/db/schema";
 import type { ReceiptInput } from "@/lib/validation/orders";
 import type { Ctx } from "@/server/context";
 import { changeOrderStatus, createOrder, getOrder, listOrders } from "@/server/services/orders";
 import { listReceipts, receiveOrder } from "@/server/services/receiving";
-import { countLowStock, createLowStockDrafts, listLowStock } from "@/server/services/reorder";
+import { countLowStock, createLowStockDrafts, getReorderFacts, listLowStock } from "@/server/services/reorder";
 import { adjustStock } from "@/server/services/stock";
 import { createSupplier, saveSupplierProduct, setSupplierArchived } from "@/server/services/suppliers";
 import { addTeammate, createTestCompany, createTestDb } from "../helpers/db";
@@ -197,6 +197,49 @@ describe("low stock", () => {
     await receive(id, [2]);
     const [row] = (await listLowStock(db, ctx)).filter((p) => p.id === tray);
     expect(row).toMatchObject({ totalQuantity: 2, onOrder: 6, suggested: 24, supplier: { id: supplier } });
+  });
+
+  describe("before the reorder level", () => {
+    const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+
+    /** A product that goes out at 2 a day for 20 days, with 60 left. History can't be edited, so it is added in the past. */
+    async function seller(leadTimeDays: number | null, reason = "sold") {
+      const product = await addProduct(db, ctx, { name: "Seller", reorderLevel: 5 });
+      const maker = await createSupplier(db, ctx, supplierInput({ leadTimeDays }));
+      await sell(maker, product, 100n);
+      const base = { workspaceId: ctx.workspaceId, productId: product, locationId: location, userId: ctx.userId, userName: "", valueChangeMinor: 0n };
+      await db.insert(stockMovements).values([
+        { ...base, type: "in", reason: "opening", quantityBefore: 0, quantityChange: 100, quantityAfter: 100, createdAt: later(-19) },
+        { ...base, type: "out", reason, quantityBefore: 100, quantityChange: -30, quantityAfter: 70, createdAt: later(-10) },
+        { ...base, type: "out", reason, quantityBefore: 70, quantityChange: -10, quantityAfter: 60, createdAt: later(-1) },
+      ]);
+      await db.update(products).set({ totalQuantity: 60 }).where(eq(products.id, product));
+      return product;
+    }
+    const find = async (product: string, as = ctx) => (await listLowStock(db, as)).find((p) => p.id === product);
+
+    it("warns when a new delivery would come too late, and orders it once", async () => {
+      const slow = await seller(30);
+      // 60 left is 30 days. With 30 days of delivery and 7 of safety that is 14 short, and a month needs 60.
+      expect(await find(slow)).toMatchObject({ low: false, suggested: 74, forecast: { daysLeft: 30, perWeek: 14, due: true } });
+      const staff = await addTeammate(db, ctx, "staff");
+      expect(await find(slow, staff)).toMatchObject({ suggested: 74, supplier: null });
+      expect(await createLowStockDrafts(db, ctx, location)).toBe(1);
+      expect(await find(slow)).toBeUndefined();
+      await expect(createLowStockDrafts(db, ctx, location)).rejects.toMatchObject({ code: "conflict" });
+    });
+
+    it("stays quiet when there is time, and doesn't count broken stock as sales", async () => {
+      const quick = await seller(10);
+      expect(await find(quick)).toBeUndefined();
+      const [row] = await db.select().from(products).where(eq(products.id, quick));
+      expect((await getReorderFacts(db, ctx, row)).forecast).toMatchObject({ due: false, daysLeft: 30, quantity: 60 });
+      ctx = await createTestCompany(db);
+      location = await addLocation(db, ctx);
+      const broken = await seller(30, "damaged");
+      const [other] = await db.select().from(products).where(eq(products.id, broken));
+      expect((await getReorderFacts(db, ctx, other)).forecast).toBeNull();
+    });
   });
 
   it("shows staff what runs low, but not suppliers or the button", async () => {

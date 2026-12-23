@@ -29,7 +29,7 @@ import { shareAmount } from "@/lib/landed-cost";
 import { formatMoney } from "@/lib/money";
 import { can, type Permission, roleLabels } from "@/lib/permissions";
 
-export const metadata: Metadata = { title: { absolute: "StockDesk: inventory and purchase orders" } };
+export const metadata: Metadata = { title: { absolute: "StockDesk: know what to order, when, and what it really costs" } };
 
 const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-8";
 const tints = ["bg-(--tint-peach)", "bg-(--tint-lilac)", "bg-(--tint-sky)"];
@@ -46,10 +46,10 @@ const links = [
 
 const steps = [
   {
-    title: "See what is running out",
-    text: "Give a product a reorder level. When stock drops to it, the product shows up here with the amount to order.",
-    points: ["Counts what is already on its way", "Groups products by supplier", "Writes one draft order per supplier"],
-    image: { light: lowStockLight, dark: lowStockDark, alt: "The low stock page with products grouped by supplier" },
+    title: "See what runs out, and when",
+    text: "StockDesk looks at the last 8 weeks of sales and how long your supplier takes. You see the day a product runs out and how many to order.",
+    points: ["Warns you while there is still time", "Counts what is already on its way", "Writes one draft order per supplier"],
+    image: { light: lowStockLight, dark: lowStockDark, alt: "The low stock page, with the day each product runs out and how many to order" },
   },
   {
     title: "Send a clear order",
@@ -95,6 +95,10 @@ const questions = [
     "It gets its own empty space, and the daily reset leaves it alone. You can invite people with a link and delete the company in the settings.",
   ],
   [
+    "How does it know when something runs out?",
+    "It takes what you sold or used in the last 8 weeks, without the days you had none, and compares that speed with your stock. The order allows for the delivery time, a week of safety and about a month of sales. It is an estimate, and it doesn't know about seasons or holidays.",
+  ],
+  [
     "How is the average cost worked out?",
     "Each delivery adds its goods, shipping and duty to the value of your stock. The average is that value divided by the number of pieces you have.",
   ],
@@ -124,10 +128,11 @@ export default function LandingPage() {
         <section className="pt-16 sm:pt-20">
           <div className={`${wrap} text-center`}>
             <h1 className="enter mx-auto max-w-5xl text-[2.75rem] leading-[1.03] font-semibold tracking-[-0.035em] sm:text-6xl lg:text-[5.25rem]">
-              Run your stockroom without the spreadsheet
+              Know what to order, when, and what it really costs
             </h1>
             <p className="enter mx-auto mt-6 max-w-2xl text-lg text-muted-foreground [--delay:80ms] sm:text-xl">
-              See what you have in every location, order before it runs out, and know what each piece really cost you.
+              StockDesk works out when each product runs out, tells you how many to order, and adds shipping and duty to
+              what every piece cost you.
             </p>
             <div className="enter mt-9 flex flex-col justify-center gap-3 [--delay:160ms] sm:flex-row sm:items-start">
               <TryDemoButton className="w-full px-6" />
