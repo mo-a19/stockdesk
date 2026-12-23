@@ -1,19 +1,21 @@
-import { Copy, FileDown, Pencil } from "lucide-react";
+import { Copy, FileDown, PackageCheck, Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LocalTime } from "@/components/app/local-time";
 import { OrderActions } from "@/components/app/order-actions";
 import { ExpectedDate, OrderBadge } from "@/components/app/orders";
+import { ReceiptList } from "@/components/app/receipts";
 import { PageHeader, Panel } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getDb } from "@/db";
 import { formatMoney } from "@/lib/money";
-import { orderEventLabels, orderName } from "@/lib/orders";
+import { canMoveTo, orderEventLabels, orderName } from "@/lib/orders";
 import { can } from "@/lib/permissions";
 import { formatQuantity } from "@/lib/stock";
 import { orNotFound } from "@/server/page";
 import { getOrder } from "@/server/services/orders";
+import { listReceipts } from "@/server/services/receiving";
 import { requirePageAccess } from "@/server/session";
 
 export const metadata: Metadata = { title: "Purchase order" };
@@ -23,6 +25,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const db = await getDb();
   const { order, supplier, location, items, events, totalMinor } = await orNotFound(id, () => getOrder(db, ctx, id));
+  const receipts = await listReceipts(db, ctx, id);
   const canManage = can(ctx.role, "orders.manage");
   const money = (amount: bigint) => formatMoney(amount, workspace.currency);
   const name = orderName(order.number);
@@ -59,6 +62,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
                 )}
                 <OrderActions id={id} version={order.version} status={order.status} />
               </>
+            )}
+            {canMoveTo(order.status, "received") && (
+              <Button asChild>
+                <Link href={`/orders/${id}/receive`}>
+                  <PackageCheck aria-hidden="true" /> Receive
+                </Link>
+              </Button>
             )}
           </>
         }
@@ -149,6 +159,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           <span className="text-lg font-semibold">{money(totalMinor)}</span>
         </p>
       </Panel>
+
+      {receipts.length > 0 && <ReceiptList receipts={receipts} currency={workspace.currency} />}
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-2">
         <Panel title="What happened">

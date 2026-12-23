@@ -1,5 +1,7 @@
 import type {
   OrderStatus,
+  receiptItems,
+  receipts,
   purchaseOrderEvents,
   purchaseOrderItems,
   purchaseOrders,
@@ -8,7 +10,8 @@ import type {
   suppliers,
 } from "@/db/schema";
 import { demoUsers } from "@/lib/demo";
-import { dayFromNow } from "@/lib/orders";
+import { landedCosts } from "@/lib/landed-cost";
+import { dayFromNow, orderName } from "@/lib/orders";
 import { demoProducts } from "./products";
 
 type Insert<T extends { $inferInsert: unknown }> = T["$inferInsert"];
@@ -116,8 +119,27 @@ type DemoOrder = {
   expectedIn?: number;
   notes?: string;
   items: [sku: string, quantity: number][];
+  /** What arrived, in the order of `items`. Shipping and duty are in cents. */
+  deliveries?: { daysAgo: number; shipping: number; duty: number; note?: string; quantities: number[] }[];
 };
 
+const received = (
+  supplier: number,
+  created: number,
+  daysAgo: number,
+  [shipping, duty]: [number, number],
+  items: [string, number][],
+): DemoOrder => ({
+  supplier,
+  location: 0,
+  status: "received",
+  steps: [["created", created], ["approved", created], ["sent", created - 1]],
+  expectedIn: -daysAgo,
+  items,
+  deliveries: [{ daysAgo, shipping, duty, quantities: items.map(([, quantity]) => quantity) }],
+});
+
+/** Numbered by the day they were created. New ones go at the end, so links to the others keep working. */
 const demoOrders: DemoOrder[] = [
   {
     supplier: 4,
@@ -132,7 +154,7 @@ const demoOrders: DemoOrder[] = [
     status: "sent",
     steps: [["created", 14], ["approved", 13], ["sent", 13]],
     expectedIn: -3,
-    items: [["GAR-230", 20], ["GAR-224", 60], ["GAR-205", 24]],
+    items: [["GAR-230", 20], ["GAR-202", 24], ["GAR-205", 24]],
   },
   {
     supplier: 3,
@@ -141,7 +163,7 @@ const demoOrders: DemoOrder[] = [
     steps: [["created", 9], ["approved", 8], ["sent", 7]],
     expectedIn: 21,
     notes: "Please deliver on a weekday between 8:00 and 16:00.",
-    items: [["HOM-310", 16], ["HOM-335", 24], ["KIT-120", 100]],
+    items: [["HOM-310", 16], ["HOM-320", 28], ["KIT-120", 100]],
   },
   {
     supplier: 0,
@@ -155,11 +177,50 @@ const demoOrders: DemoOrder[] = [
     location: 1,
     status: "draft",
     steps: [["created", 1]],
-    items: [["STA-423", 200], ["PAC-502", 400], ["PAC-510", 48]],
+    items: [["STA-422", 200], ["PAC-502", 400], ["STA-402", 40]],
   },
+  {
+    supplier: 4,
+    location: 0,
+    status: "partly_received",
+    steps: [["created", 25], ["approved", 24], ["sent", 23]],
+    expectedIn: -5,
+    items: [["KIT-116", 20], ["KIT-132", 48], ["HOM-330", 60]],
+    deliveries: [{ daysAgo: 4, shipping: 4275, duty: 0, note: "Hooks follow next week", quantities: [12, 48, 0] }],
+  },
+  {
+    supplier: 3,
+    location: 0,
+    status: "received",
+    steps: [["created", 58], ["approved", 57], ["sent", 56]],
+    expectedIn: -28,
+    items: [["KIT-120", 100], ["HOM-320", 28]],
+    deliveries: [
+      { daysAgo: 30, shipping: 3850, duty: 2115, quantities: [60, 28] },
+      { daysAgo: 26, shipping: 1290, duty: 860, note: "Rest of the tea towels", quantities: [40, 0] },
+    ],
+  },
+  received(5, 79, 71, [2400, 0], [["PAC-501", 500], ["STA-401", 80], ["STA-422", 200]]),
+  received(0, 85, 63, [6890, 4125], [["KIT-101", 72], ["KIT-102", 72], ["GAR-210", 150]]),
+  received(1, 60, 49, [2750, 0], [["GAR-201", 48], ["GAR-241", 200]]),
+  received(2, 55, 40, [3175, 1540], [["HOM-301", 60], ["HOM-302", 60]]),
+  received(4, 38, 20, [2980, 0], [["KIT-131", 60], ["KIT-115", 30]]),
+  received(5, 18, 11, [1450, 0], [["STA-401", 80], ["STA-415", 60]]),
 ];
 
 const FIRST_NUMBER = 1001;
+
+/** One product of a delivery, for the stock simulation. */
+export type DemoDelivery = {
+  daysAgo: number;
+  at: Date;
+  receiptId: string;
+  productId: string;
+  locationId: string;
+  quantity: number;
+  valueMinor: bigint;
+  note: string;
+};
 
 /** Suppliers and orders of the demo company. Must be saved after its products and locations. */
 export function demoPurchasing(
@@ -167,7 +228,7 @@ export function demoPurchasing(
   now: Date,
   demoId: (group: number, index: number) => string,
 ) {
-  const [, teo] = demoUsers;
+  const [, teo, priya] = demoUsers;
   const daysAgo = (days: number, minutes = 0) => new Date(now.getTime() - days * 86_400_000 + minutes * 60_000);
   const productIndex = (sku: string) => {
     const index = demoProducts.findIndex((product) => product[0] === sku);
@@ -193,20 +254,25 @@ export function demoPurchasing(
   const orderRows: Insert<typeof purchaseOrders>[] = [];
   const itemRows: Insert<typeof purchaseOrderItems>[] = [];
   const eventRows: Insert<typeof purchaseOrderEvents>[] = [];
+  const receiptRows: Insert<typeof receipts>[] = [];
+  const receiptItemRows: Insert<typeof receiptItems>[] = [];
+  const deliveries: DemoDelivery[] = [];
+  const byAge = [...demoOrders].sort((a, b) => b.steps[0][1] - a.steps[0][1]);
   for (const [o, order] of demoOrders.entries()) {
     const id = demoId(5, o);
     const supplierId = demoId(4, order.supplier);
     const sent = order.steps.find(([step]) => step === "sent");
+    const number = FIRST_NUMBER + byAge.indexOf(order);
     orderRows.push({
       id,
       workspaceId,
-      number: FIRST_NUMBER + o,
+      number,
       supplierId,
       locationId: demoId(1, order.location),
       status: order.status,
       expectedOn: order.expectedIn === undefined ? null : dayFromNow(order.expectedIn, now),
       notes: order.notes ?? "",
-      version: order.steps.length,
+      version: order.steps.length + (order.deliveries?.length ?? 0),
       requestId: id,
       sentAt: sent ? daysAgo(sent[1], 25) : null,
       createdAt: daysAgo(order.steps[0][1]),
@@ -216,6 +282,7 @@ export function demoPurchasing(
       const link = links.find((row) => row.supplierId === supplierId && row.productId === demoId(2, product));
       if (!link) throw new Error(`${demoSuppliers[order.supplier].name} doesn't sell ${sku}`);
       itemRows.push({
+        id: demoId(6, o * 100 + position),
         workspaceId,
         orderId: id,
         productId: link.productId,
@@ -224,6 +291,7 @@ export function demoPurchasing(
         name: demoProducts[product][1],
         supplierSku: link.supplierSku,
         quantity,
+        receivedQuantity: (order.deliveries ?? []).reduce((sum, delivery) => sum + delivery.quantities[position], 0),
         unitCostMinor: link.costMinor,
       });
     }
@@ -234,7 +302,62 @@ export function demoPurchasing(
         action,
         userId: teo.id,
         userName: teo.name,
-        createdAt: i === 0 ? daysAgo(days) : daysAgo(days, 25),
+        createdAt: i === 0 ? daysAgo(days) : daysAgo(days, 25 * i),
+      });
+    }
+    for (const [d, delivery] of (order.deliveries ?? []).entries()) {
+      const receiptId = demoId(7, receiptRows.length);
+      // Before the shop is filled up in the morning, see simulate.ts.
+      const at = new Date(now.getTime() - delivery.daysAgo * 86_400_000 - (now.getTime() % 86_400_000) + 12 * 3_600_000);
+      const lines = itemRows
+        .filter((item) => item.orderId === id)
+        .flatMap((item, i) => (delivery.quantities[i] ? [{ ...item, quantity: delivery.quantities[i] }] : []));
+      const costs = landedCosts(lines, BigInt(delivery.shipping), BigInt(delivery.duty));
+      receiptRows.push({
+        id: receiptId,
+        workspaceId,
+        orderId: id,
+        locationId: demoId(1, order.location),
+        shippingMinor: BigInt(delivery.shipping),
+        dutyMinor: BigInt(delivery.duty),
+        note: delivery.note ?? "",
+        userId: priya.id,
+        userName: priya.name,
+        requestId: receiptId,
+        createdAt: at,
+      });
+      for (const [i, line] of lines.entries()) {
+        const { goodsMinor, shippingMinor, dutyMinor, totalMinor } = costs[i];
+        const { productId, quantity } = line;
+        receiptItemRows.push({
+          workspaceId,
+          receiptId,
+          orderItemId: line.id ?? "",
+          productId,
+          quantity,
+          goodsMinor,
+          shippingMinor,
+          dutyMinor,
+        });
+        deliveries.push({
+          daysAgo: delivery.daysAgo,
+          at,
+          receiptId,
+          productId,
+          locationId: demoId(1, order.location),
+          quantity,
+          valueMinor: totalMinor,
+          note: orderName(number),
+        });
+      }
+      const last = d === (order.deliveries?.length ?? 0) - 1 && order.status === "received";
+      eventRows.push({
+        workspaceId,
+        orderId: id,
+        action: last ? "received_all" : "received_part",
+        userId: priya.id,
+        userName: priya.name,
+        createdAt: at,
       });
     }
   }
@@ -265,6 +388,9 @@ export function demoPurchasing(
     orders: orderRows,
     items: itemRows,
     events: eventRows,
+    receipts: receiptRows,
+    receiptItems: receiptItemRows,
+    deliveries,
     nextOrderNumber: FIRST_NUMBER + demoOrders.length,
   };
 }

@@ -17,7 +17,7 @@ import type { OrderInput } from "@/lib/validation/orders";
 import { type Ctx, requirePermission } from "../context";
 import { AppError, notFound } from "../errors";
 
-type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+export type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export const ORDERS_PER_PAGE = 25;
 
@@ -30,7 +30,7 @@ export type OrderFilters = {
 };
 
 /** Staff only see orders they may have to receive. Drafts and approvals are for managers. */
-const visibleTo = (ctx: Ctx): SQL | undefined =>
+export const visibleTo = (ctx: Ctx): SQL | undefined =>
   and(
     eq(purchaseOrders.workspaceId, ctx.workspaceId),
     can(ctx.role, "orders.manage")
@@ -143,7 +143,7 @@ export async function getOrderChoices(db: Database, ctx: Ctx) {
   return { suppliers: supplierRows, prices };
 }
 
-const log = (tx: Tx, ctx: Ctx, orderId: string, action: string) =>
+export const logOrderEvent = (tx: Tx, ctx: Ctx, orderId: string, action: string) =>
   tx.insert(purchaseOrderEvents).values({
     workspaceId: ctx.workspaceId,
     orderId,
@@ -218,31 +218,46 @@ const orderFields = ({ supplierId, locationId, expectedOn, notes }: OrderInput) 
 export async function createOrder(db: Database, ctx: Ctx, requestId: string, input: OrderInput): Promise<string> {
   requirePermission(ctx, "orders.manage");
   return db.transaction(async (tx) => {
-    // Locks the company row, so order numbers stay unique and a repeated request waits here.
-    const [workspace] = await tx
-      .select({ number: workspaces.nextOrderNumber })
-      .from(workspaces)
-      .where(eq(workspaces.id, ctx.workspaceId))
-      .for("no key update");
+    const number = await lockOrderNumber(tx, ctx);
     const [existing] = await tx
       .select({ id: purchaseOrders.id })
       .from(purchaseOrders)
       .where(and(eq(purchaseOrders.workspaceId, ctx.workspaceId), eq(purchaseOrders.requestId, requestId)));
     if (existing) return existing.id;
-
-    const items = await prepareItems(tx, ctx, input);
-    await tx
-      .update(workspaces)
-      .set({ nextOrderNumber: workspace.number + 1 })
-      .where(eq(workspaces.id, ctx.workspaceId));
-    const [order] = await tx
-      .insert(purchaseOrders)
-      .values({ ...orderFields(input), workspaceId: ctx.workspaceId, number: workspace.number, requestId })
-      .returning({ id: purchaseOrders.id });
-    await tx.insert(purchaseOrderItems).values(items.map((item) => ({ ...item, orderId: order.id })));
-    await log(tx, ctx, order.id, "created");
-    return order.id;
+    return insertDraft(tx, ctx, number, requestId, input);
   });
+}
+
+/** Locks the company row, so order numbers stay unique and a repeated request waits here. */
+export async function lockOrderNumber(tx: Tx, ctx: Ctx): Promise<number> {
+  const [workspace] = await tx
+    .select({ number: workspaces.nextOrderNumber })
+    .from(workspaces)
+    .where(eq(workspaces.id, ctx.workspaceId))
+    .for("no key update");
+  return workspace.number;
+}
+
+/** Saves one draft under a number from `lockOrderNumber`. */
+export async function insertDraft(
+  tx: Tx,
+  ctx: Ctx,
+  number: number,
+  requestId: string,
+  input: OrderInput,
+): Promise<string> {
+  const items = await prepareItems(tx, ctx, input);
+  await tx
+    .update(workspaces)
+    .set({ nextOrderNumber: number + 1 })
+    .where(eq(workspaces.id, ctx.workspaceId));
+  const [order] = await tx
+    .insert(purchaseOrders)
+    .values({ ...orderFields(input), workspaceId: ctx.workspaceId, number, requestId })
+    .returning({ id: purchaseOrders.id });
+  await tx.insert(purchaseOrderItems).values(items.map((item) => ({ ...item, orderId: order.id })));
+  await logOrderEvent(tx, ctx, order.id, "created");
+  return order.id;
 }
 
 const mine = (ctx: Ctx, id: string) =>
@@ -276,7 +291,7 @@ export async function updateOrder(
       .update(purchaseOrders)
       .set({ ...orderFields(input), version: version + 1 })
       .where(mine(ctx, id));
-    await log(tx, ctx, id, "edited");
+    await logOrderEvent(tx, ctx, id, "edited");
   });
 }
 
@@ -309,6 +324,6 @@ export async function changeOrderStatus(
       }
     }
     await tx.update(purchaseOrders).set(changes).where(mine(ctx, id));
-    await log(tx, ctx, id, status);
+    await logOrderEvent(tx, ctx, id, status);
   });
 }

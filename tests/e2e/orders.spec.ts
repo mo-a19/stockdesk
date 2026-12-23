@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 test("a new company adds a supplier, orders from it, approves, sends and copies the order", async ({ page }) => {
@@ -84,7 +83,12 @@ test("a new company adds a supplier, orders from it, approves, sends and copies 
     await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "PDF" }).click()]);
     expect(download.suggestedFilename()).toBe("PO-1001.pdf");
-    expect((await readFile(await download.path())).subarray(0, 5).toString()).toBe("%PDF-");
+    // Read the file with a request: the test browser sometimes cancels saving any download, from any site.
+    const file = await page.request.get(download.url());
+    expect(file.headers()["content-type"]).toBe("application/pdf");
+    const bytes = await file.body();
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(bytes.subarray(-8).toString()).toContain("%%EOF");
     await page.getByRole("button", { name: "Mark as sent" }).click();
     await expect(page.getByText("Marked it as sent")).toBeVisible();
     await expect(page.getByText("Not set")).toHaveCount(0);

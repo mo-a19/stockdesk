@@ -86,9 +86,9 @@ export default async function DashboardPage() {
           className="overflow-hidden"
           title={totals.low > 0 ? `${totals.low} need reordering` : "Needs reordering"}
           action={
-            totals.low > low.length && (
+            totals.low > 0 && (
               <Button asChild variant="ghost" size="sm">
-                <Link href="/products?stock=low&sort=stock">See all</Link>
+                <Link href="/low-stock">{can(ctx.role, "orders.manage") ? "Order these" : "See all"}</Link>
               </Button>
             )
           }

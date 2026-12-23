@@ -1,9 +1,17 @@
 import { type NavUser, PhoneHeader, PhoneTabs, Sidebar } from "@/components/app/nav";
+import { getDb } from "@/db";
+import { countLowStock } from "@/server/services/reorder";
 import { requireSession } from "@/server/session";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, workspace, ctx } = await requireSession();
-  const navUser: NavUser = { name: user.name, email: user.email, role: ctx.role, company: workspace.name };
+  const navUser: NavUser = {
+    name: user.name,
+    email: user.email,
+    role: ctx.role,
+    company: workspace.name,
+    lowStock: await countLowStock(await getDb(), ctx),
+  };
   return (
     <>
       <a

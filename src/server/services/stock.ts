@@ -27,6 +27,7 @@ type StockChange = {
   /** Total cost of incoming stock. Without it, the current average cost is used. */
   incomingValueMinor?: bigint;
   transferId?: string;
+  receiptId?: string;
   requestId?: string;
 };
 
@@ -138,6 +139,7 @@ export async function changeStock(tx: Database, ctx: Ctx, change: StockChange): 
     quantityAfter: after,
     valueChangeMinor: valueChange,
     transferId: change.transferId,
+    receiptId: change.receiptId,
     requestId: change.requestId,
   });
 }

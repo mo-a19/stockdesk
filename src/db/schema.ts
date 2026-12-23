@@ -316,6 +316,7 @@ export const stockMovements = pgTable(
     /** How much the company's stock value changed. Zero for transfers. */
     valueChangeMinor: money("value_change_minor").notNull(),
     transferId: uuid("transfer_id"),
+    receiptId: uuid("receipt_id"),
     requestId: uuid("request_id"),
     createdAt: createdAt(),
   },
@@ -335,6 +336,11 @@ export const stockMovements = pgTable(
       name: "stock_movements_transfer_fk",
       columns: [t.workspaceId, t.transferId],
       foreignColumns: [transfers.workspaceId, transfers.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "stock_movements_receipt_fk",
+      columns: [t.workspaceId, t.receiptId],
+      foreignColumns: [receipts.workspaceId, receipts.id],
     }).onDelete("cascade"),
     index("stock_movements_recent_idx").on(t.workspaceId, t.createdAt, t.sequence),
     index("stock_movements_product_idx").on(t.productId, t.createdAt),
@@ -532,6 +538,81 @@ export const purchaseOrderEvents = pgTable(
       foreignColumns: [purchaseOrders.workspaceId, purchaseOrders.id],
     }).onDelete("cascade"),
     index("purchase_order_events_order_idx").on(t.orderId, t.sequence),
+  ],
+);
+
+/** One delivery of goods for an order. Never changed afterwards: a database trigger blocks edits. */
+export const receipts = pgTable(
+  "receipts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    orderId: uuid("order_id").notNull(),
+    locationId: uuid("location_id").notNull(),
+    shippingMinor: money("shipping_minor").notNull(),
+    dutyMinor: money("duty_minor").notNull(),
+    note: text("note").notNull().default(""),
+    userId: text("user_id").notNull(),
+    userName: text("user_name").notNull(),
+    /** Sent once per form, so the same delivery can't be added to stock twice. */
+    requestId: uuid("request_id").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique("receipts_workspace_id_unique").on(t.workspaceId, t.id),
+    unique("receipts_request_unique").on(t.workspaceId, t.requestId),
+    foreignKey({
+      name: "receipts_order_fk",
+      columns: [t.workspaceId, t.orderId],
+      foreignColumns: [purchaseOrders.workspaceId, purchaseOrders.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "receipts_location_fk",
+      columns: [t.workspaceId, t.locationId],
+      foreignColumns: [locations.workspaceId, locations.id],
+    }).onDelete("cascade"),
+    index("receipts_order_idx").on(t.workspaceId, t.orderId),
+    index("receipts_created_idx").on(t.workspaceId, t.createdAt),
+    check("receipts_costs_not_negative", sql`${t.shippingMinor} >= 0 and ${t.dutyMinor} >= 0`),
+  ],
+);
+
+export const receiptItems = pgTable(
+  "receipt_items",
+  {
+    workspaceId: workspaceId(),
+    receiptId: uuid("receipt_id").notNull(),
+    orderItemId: uuid("order_item_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    quantity: integer("quantity").notNull(),
+    /** Quantity times the cost on the order. */
+    goodsMinor: money("goods_minor").notNull(),
+    /** This item's share of the shipping and duty. The shares add up exactly to the receipt. */
+    shippingMinor: money("shipping_minor").notNull(),
+    dutyMinor: money("duty_minor").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.receiptId, t.orderItemId] }),
+    foreignKey({
+      name: "receipt_items_receipt_fk",
+      columns: [t.workspaceId, t.receiptId],
+      foreignColumns: [receipts.workspaceId, receipts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "receipt_items_order_item_fk",
+      columns: [t.workspaceId, t.orderItemId],
+      foreignColumns: [purchaseOrderItems.workspaceId, purchaseOrderItems.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "receipt_items_product_fk",
+      columns: [t.workspaceId, t.productId],
+      foreignColumns: [products.workspaceId, products.id],
+    }).onDelete("cascade"),
+    check("receipt_items_quantity_positive", sql`${t.quantity} > 0`),
+    check(
+      "receipt_items_costs_not_negative",
+      sql`${t.goodsMinor} >= 0 and ${t.shippingMinor} >= 0 and ${t.dutyMinor} >= 0`,
+    ),
   ],
 );
 

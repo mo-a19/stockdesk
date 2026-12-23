@@ -1,6 +1,7 @@
 import type { locations, products, stockLevels, stockMovements, transferItems, transfers } from "@/db/schema";
 import { demoUsers } from "@/lib/demo";
 import { valueOfChange } from "../services/stock";
+import type { DemoDelivery } from "./orders";
 import { demoLocations, demoProducts } from "./products";
 
 const HOUR = 3_600_000;
@@ -29,7 +30,7 @@ function createRandom(seed: number) {
  * It follows the same cost rules as the real app, but in memory, so a reset
  * needs only a few database calls.
  */
-export function simulateDemo(workspaceId: string, now: Date) {
+export function simulateDemo(workspaceId: string, now: Date, deliveries: DemoDelivery[]) {
   const random = createRandom(20260101);
   const between = (min: number, max: number) => min + Math.floor(random() * (max - min + 1));
   const [mara, teo, priya] = demoUsers;
@@ -68,26 +69,31 @@ export function simulateDemo(workspaceId: string, now: Date) {
   const transferRows: Insert<typeof transfers>[] = [];
   const transferItemRows: Insert<typeof transferItems>[] = [];
 
-  type Change = Pick<Insert<typeof stockMovements>, "type" | "reason" | "note" | "transferId"> & {
+  type Change = Pick<Insert<typeof stockMovements>, "type" | "reason" | "note" | "transferId" | "receiptId"> & {
     at: Date;
     user: { id: string; name: string };
+    incomingValueMinor?: bigint;
   };
 
-  function change(item: Item, locationId: string, amount: number, details: Change) {
+  function change(
+    item: Item,
+    locationId: string,
+    amount: number,
+    { at, user, incomingValueMinor, ...details }: Change,
+  ) {
     const before = item.levels.get(locationId) ?? 0;
     // Never sell more than there is.
     const difference = Math.max(amount, -before);
     if (difference === 0) return;
     const isTransfer = details.type === "transfer_in" || details.type === "transfer_out";
-    const valueChange = isTransfer ? 0n : valueOfChange(item.row, difference);
+    const valueChange = isTransfer ? 0n : valueOfChange(item.row, difference, incomingValueMinor);
     item.levels.set(locationId, before + difference);
     if (!isTransfer) {
       item.row.totalQuantity += difference;
       item.row.stockValueMinor += valueChange;
     }
-    const { at, user, ...rest } = details;
     movementRows.push({
-      ...rest,
+      ...details,
       workspaceId,
       productId: item.row.id,
       locationId,
@@ -145,6 +151,20 @@ export function simulateDemo(workspaceId: string, now: Date) {
 
   for (let daysAgo = DAYS_OF_HISTORY - 1; daysAgo >= 1; daysAgo--) {
     const day = DAYS_OF_HISTORY - daysAgo;
+
+    for (const delivery of deliveries.filter((row) => row.daysAgo === daysAgo)) {
+      const item = items.find((row) => row.row.id === delivery.productId);
+      if (!item) throw new Error("Unknown product in a demo delivery");
+      change(item, delivery.locationId, delivery.quantity, {
+        type: "receipt",
+        reason: "receipt",
+        note: delivery.note,
+        receiptId: delivery.receiptId,
+        incomingValueMinor: delivery.valueMinor,
+        at: delivery.at,
+        user: priya,
+      });
+    }
 
     // Every two weeks the shop is filled up, and the market stall in between.
     if (day % 14 === 1) {

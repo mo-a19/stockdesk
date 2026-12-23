@@ -73,3 +73,32 @@ export const orderSchema = (currency: string) =>
       }),
   });
 export type OrderInput = z.output<ReturnType<typeof orderSchema>>;
+
+/** An empty box means there was no such cost. */
+const extraCost = (currency: string) => z.preprocess((value) => (value === "" ? "0" : value), cost(currency));
+
+export const receiptSchema = (currency: string) =>
+  z.object({
+    requestId: z.uuid(),
+    version: z.int().positive(),
+    shippingMinor: extraCost(currency),
+    dutyMinor: extraCost(currency),
+    note: text(300),
+    items: z
+      .array(
+        z.object({
+          orderItemId: z.uuid(),
+          quantity: z
+            .string()
+            .trim()
+            .regex(/^[1-9]\d{0,6}$/, "Enter a whole number, 1 or more.")
+            .transform(Number),
+        }),
+      )
+      .min(1, "Enter what arrived for at least one product.")
+      .max(MAX_ORDER_LINES)
+      .refine((items) => new Set(items.map((item) => item.orderItemId)).size === items.length, {
+        message: "A product is on this delivery twice.",
+      }),
+  });
+export type ReceiptInput = z.output<ReturnType<typeof receiptSchema>>;

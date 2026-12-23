@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { contactSchema, orderSchema, supplierProductSchema, supplierSchema } from "@/lib/validation/orders";
+import { contactSchema, orderSchema, receiptSchema, supplierProductSchema, supplierSchema } from "@/lib/validation/orders";
 import { type ActionResult, parse, runAction } from "../action";
 import * as orders from "../services/orders";
+import * as receiving from "../services/receiving";
+import * as reorder from "../services/reorder";
 import * as suppliers from "../services/suppliers";
 import { getSession } from "../session";
 
@@ -104,5 +106,22 @@ export async function changeOrderStatus(orderId: string, seen: number, status: s
       parse(z.enum(["approved", "sent", "cancelled"]), status),
     );
     refresh();
+  });
+}
+
+export async function receiveOrder(orderId: string, input: unknown): Promise<ActionResult> {
+  const unit = await currency();
+  return runAction(async (db, ctx) => {
+    await receiving.receiveOrder(db, ctx, parse(id, orderId), parse(receiptSchema(unit), input));
+    refresh();
+  });
+}
+
+export async function createLowStockDrafts(form: FormData): Promise<ActionResult<{ created: number }>> {
+  return runAction(async (db, ctx) => {
+    const { locationId } = parse(z.object({ locationId: z.uuid("Choose a location.") }), form);
+    const created = await reorder.createLowStockDrafts(db, ctx, locationId);
+    refresh();
+    return { created };
   });
 }

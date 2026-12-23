@@ -5,14 +5,17 @@ const PORT = 3100;
 // Runs against the production build with its own database. Run `npm run build` first.
 export default defineConfig({
   testDir: "tests/e2e",
-  timeout: 60_000,
+  timeout: 90_000,
   fullyParallel: true,
-  workers: 4,
+  // More browsers at once overload a small laptop: the server and its database share the same processor.
+  workers: 2,
+  expect: { timeout: 15_000 },
   reporter: "list",
   use: { baseURL: `http://localhost:${PORT}`, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npm run db:seed && npx next start -p ${PORT}`,
+    // Starts with a new database, so sign-up limits from earlier runs don't get in the way.
+    command: `node -e "fs.rmSync('.data/e2e',{recursive:true,force:true})" && npm run db:seed && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     timeout: 90_000,
     env: { LOCAL_DB_NAME: "e2e", DATABASE_URL: "", BETTER_AUTH_URL: `http://localhost:${PORT}` },

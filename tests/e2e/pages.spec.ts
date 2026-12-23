@@ -36,11 +36,15 @@ const areas: Record<string, string[][]> = {
     ["/suppliers/d3a00000-0000-4000-8000-000400000001", "supplier"],
     ["/suppliers/d3a00000-0000-4000-8000-000400000001/edit", "supplier-edit"],
     ["/orders", "orders"],
-    ["/orders?status=received", "orders-none"],
+    ["/orders?q=zzz", "orders-none"],
     ["/orders/new?supplier=d3a00000-0000-4000-8000-000400000002", "order-new"],
     ["/orders/d3a00000-0000-4000-8000-000500000002", "order-late"],
     ["/orders/d3a00000-0000-4000-8000-000500000004", "order-approved"],
     ["/orders/d3a00000-0000-4000-8000-000500000005/edit", "order-edit"],
+    ["/orders/d3a00000-0000-4000-8000-000500000006", "order-partly"],
+    ["/orders/d3a00000-0000-4000-8000-000500000006/receive", "order-receive"],
+    ["/orders/d3a00000-0000-4000-8000-000500000007", "order-received"],
+    ["/low-stock", "low-stock"],
   ],
 };
 
@@ -67,6 +71,11 @@ for (const { size, viewport, area, pages } of runs) {
     if (area === "stock") for (const [path, name] of publicPages) await check(path, name);
     await openDemo(page, "Admin");
     for (const [path, name] of pages) await check(path, name);
+    if (area === "purchasing") {
+      // The demo always has something to order, so visitors can try this.
+      await page.goto("/low-stock");
+      await expect(page.getByRole("button", { name: "Create 3 draft orders" })).toBeVisible();
+    }
     // The page for a missing product is a real 404, which the browser logs.
     expect(problems.filter((p) => !p.includes("404"))).toEqual([]);
   });
@@ -83,11 +92,16 @@ test("staff can adjust stock but can't manage products", async ({ page }) => {
   await page.goto("/suppliers");
   await page.waitForURL("**/no-access");
   await page.goto("/orders");
-  // Only the orders that are on their way: no drafts and no approvals.
-  await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(2);
+  // Only orders that are on their way or arrived: no drafts and no approvals.
+  await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(10);
   await expect(page.getByRole("link", { name: "New order" })).toHaveCount(0);
   await page.goto("/orders/d3a00000-0000-4000-8000-000500000002");
   await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Receive" }).click();
+  await expect(page.getByRole("button", { name: "Add to stock" })).toBeVisible();
+  await page.goto("/low-stock");
+  await expect(page.getByRole("heading", { level: 1, name: "Low stock" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /draft/ })).toHaveCount(0);
   await page.goto("/products/d3a00000-0000-4000-8000-000200000001");
   await expect(page.getByRole("button", { name: "Adjust stock" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);

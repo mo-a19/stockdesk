@@ -9,6 +9,8 @@ import {
   purchaseOrderEvents,
   purchaseOrderItems,
   purchaseOrders,
+  receiptItems,
+  receipts,
   stockLevels,
   stockMovements,
   supplierContacts,
@@ -55,9 +57,18 @@ export async function restoreDemo(db: Database): Promise<void> {
       .values(demoUsers.map((user) => ({ workspaceId: DEMO_WORKSPACE_ID, userId: user.id, role: user.role })));
 
     const now = new Date();
-    const data = simulateDemo(DEMO_WORKSPACE_ID, now);
+    const purchasing = demoPurchasing(DEMO_WORKSPACE_ID, now, demoId);
+    const data = simulateDemo(DEMO_WORKSPACE_ID, now, purchasing.deliveries);
     await tx.insert(locations).values(data.locations);
     await tx.insert(products).values(data.products);
+    await tx.insert(suppliers).values(purchasing.suppliers);
+    await tx.insert(supplierContacts).values(purchasing.contacts);
+    await tx.insert(supplierProducts).values(purchasing.links);
+    await tx.insert(purchaseOrders).values(purchasing.orders);
+    await tx.insert(purchaseOrderItems).values(purchasing.items);
+    await tx.insert(purchaseOrderEvents).values(purchasing.events);
+    await tx.insert(receipts).values(purchasing.receipts);
+    await tx.insert(receiptItems).values(purchasing.receiptItems);
     await tx.insert(stockLevels).values(data.stockLevels);
     await tx.insert(transfers).values(data.transfers);
     await tx.insert(transferItems).values(data.transferItems);
@@ -66,13 +77,6 @@ export async function restoreDemo(db: Database): Promise<void> {
       await tx.insert(stockMovements).values(data.stockMovements.slice(i, i + 500));
     }
 
-    const purchasing = demoPurchasing(DEMO_WORKSPACE_ID, now, demoId);
-    await tx.insert(suppliers).values(purchasing.suppliers);
-    await tx.insert(supplierContacts).values(purchasing.contacts);
-    await tx.insert(supplierProducts).values(purchasing.links);
-    await tx.insert(purchaseOrders).values(purchasing.orders);
-    await tx.insert(purchaseOrderItems).values(purchasing.items);
-    await tx.insert(purchaseOrderEvents).values(purchasing.events);
     await tx
       .update(workspaces)
       .set({ nextOrderNumber: purchasing.nextOrderNumber })

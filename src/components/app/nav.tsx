@@ -11,6 +11,7 @@ import {
   MapPin,
   Menu,
   Package,
+  TriangleAlert,
   Truck,
 } from "lucide-react";
 import Link from "next/link";
@@ -31,32 +32,43 @@ import { signOut } from "@/server/actions/auth";
 import { Logo } from "./logo";
 import { ThemeMenuItems } from "./theme-menu";
 
-type NavItem = { href: string; label: string; icon: typeof Menu; permission: Permission; phone?: boolean };
+type NavItem = { href: string; label: string; icon: typeof Menu; permission: Permission; phone?: boolean; counts?: "lowStock" };
 
 const items: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, permission: "stock.view", phone: true },
   { href: "/products", label: "Products", icon: Package, permission: "stock.view", phone: true },
   { href: "/orders", label: "Orders", icon: ClipboardList, permission: "orders.receive", phone: true },
+  { href: "/low-stock", label: "Low stock", icon: TriangleAlert, permission: "stock.view", counts: "lowStock" },
   { href: "/suppliers", label: "Suppliers", icon: Truck, permission: "suppliers.manage" },
   { href: "/locations", label: "Locations", icon: MapPin, permission: "stock.view", phone: true },
   { href: "/transfers", label: "Transfers", icon: ArrowLeftRight, permission: "stock.view" },
   { href: "/history", label: "Stock history", icon: History, permission: "stock.view" },
 ];
 
-export type NavUser = { name: string; email: string; role: Role; company: string };
+export type NavUser = { name: string; email: string; role: Role; company: string; lowStock: number };
 
-function useNav(role: Role) {
+function useNav(user: NavUser) {
   const pathname = usePathname();
   return items
-    .filter((item) => can(role, item.permission))
+    .filter((item) => can(user.role, item.permission))
     .map((item) => ({
       ...item,
+      count: item.counts ? user[item.counts] : 0,
       active: pathname === item.href || pathname.startsWith(`${item.href}/`),
     }));
 }
 
+function Count({ value }: { value: number }) {
+  if (value === 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-warning-fill px-2 text-xs leading-5 font-semibold text-[oklch(0.25_0.04_70)] tabular-nums">
+      {value > 99 ? "99+" : value}
+    </span>
+  );
+}
+
 export function Sidebar({ user }: { user: NavUser }) {
-  const nav = useNav(user.role);
+  const nav = useNav(user);
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col bg-sidebar text-sidebar-foreground md:flex">
       <Link href="/dashboard" className="px-5 pt-5 pb-1 text-sidebar-accent-foreground">
@@ -83,6 +95,7 @@ export function Sidebar({ user }: { user: NavUser }) {
                   aria-hidden="true"
                 />
                 {item.label}
+                <Count value={item.count} />
               </Link>
             </li>
           ))}
@@ -169,7 +182,7 @@ const tabClass =
 
 export function PhoneTabs({ user }: { user: NavUser }) {
   const [open, setOpen] = useState(false);
-  const nav = useNav(user.role);
+  const nav = useNav(user);
   const tabs = nav.filter((item) => item.phone);
   const rest = nav.filter((item) => !item.phone);
   return (
@@ -190,7 +203,12 @@ export function PhoneTabs({ user }: { user: NavUser }) {
           <li className="min-w-0 flex-1">
             <Sheet open={open} onOpenChange={setOpen}>
               <SheetTrigger className={cn(tabClass, rest.some((item) => item.active) && "text-primary")}>
-                <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="relative">
+                  <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
+                  {rest.some((item) => item.count > 0) && (
+                    <span aria-hidden="true" className="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-warning-fill" />
+                  )}
+                </span>
                 More
               </SheetTrigger>
               <SheetContent side="bottom" className="max-h-[80dvh] rounded-t-2xl pb-6">
@@ -209,6 +227,7 @@ export function PhoneTabs({ user }: { user: NavUser }) {
                       >
                         <item.icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
                         {item.label}
+                        <Count value={item.count} />
                       </Link>
                     </li>
                   ))}

@@ -4,9 +4,11 @@ import type { Database } from "@/db";
 import type { Ctx } from "@/server/context";
 import { hitRateLimit } from "@/server/rate-limit";
 import { changeOrderStatus, createOrder, getOrder, listOrders } from "@/server/services/orders";
+import { receiveOrder } from "@/server/services/receiving";
+import { createLowStockDrafts } from "@/server/services/reorder";
 import { setProductArchived } from "@/server/services/products";
 import { adjustStock, transferStock } from "@/server/services/stock";
-import { createSupplier } from "@/server/services/suppliers";
+import { createSupplier, saveSupplierProduct } from "@/server/services/suppliers";
 import { createTestCompany } from "../helpers/db";
 import { orderInput, supplierInput } from "../helpers/orders";
 import { startPostgres } from "../helpers/postgres";
@@ -109,5 +111,41 @@ describe("many people at the same time", () => {
     const results = await times(10, (i) => changeOrderStatus(db, ctx, id, 1, i % 2 ? "approved" : "cancelled"));
     expect(succeeded(results)).toBe(1);
     expect((await getOrder(db, ctx, id)).events).toHaveLength(2);
+  });
+
+  it("adds a delivery once when the form is sent many times at once", async () => {
+    const supplier = await createSupplier(db, ctx, supplierInput());
+    const other = await addProduct(db, ctx);
+    const lines: [string, number, bigint][] = [[product, 10, 100n], [other, 10, 100n]];
+    const id = await createOrder(db, ctx, randomUUID(), orderInput(supplier, shop, lines));
+    await changeOrderStatus(db, ctx, id, 1, "approved");
+    await changeOrderStatus(db, ctx, id, 2, "sent");
+    const { items } = await getOrder(db, ctx, id);
+    const form = {
+      requestId: randomUUID(),
+      version: 3,
+      shippingMinor: 101n,
+      dutyMinor: 0n,
+      note: "",
+      items: items.map((item) => ({ orderItemId: item.id, quantity: 6 })),
+    };
+    const [results, sales] = await Promise.all([
+      // Half are the same form again, half are other people entering the same delivery.
+      times(10, (i) => receiveOrder(db, ctx, id, i % 2 ? form : { ...form, requestId: randomUUID() })),
+      times(10, () => adjustStock(db, ctx, adjustment("in", product, shop, 1))),
+    ]);
+    expect(succeeded(results)).toBeGreaterThanOrEqual(1);
+    expect(succeeded(sales)).toBe(10);
+    expect((await readStock(db, product)).total).toBe(16);
+    expect(await readStock(db, other)).toMatchObject({ total: 6, history: { length: 1 } });
+    expect((await getOrder(db, ctx, id)).order).toMatchObject({ status: "partly_received", version: 4 });
+  });
+
+  it("creates low-stock drafts once when the button is pressed many times", async () => {
+    const supplier = await createSupplier(db, ctx, supplierInput());
+    await saveSupplierProduct(db, ctx, supplier, { productId: product, supplierSku: "", costMinor: 1n, preferred: true });
+    const results = await times(8, () => createLowStockDrafts(db, ctx, shop));
+    expect(succeeded(results)).toBe(1);
+    expect((await listOrders(db, ctx)).total).toBe(1);
   });
 });

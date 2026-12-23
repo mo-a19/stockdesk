@@ -33,6 +33,8 @@ export const orderEventLabels: Record<string, string> = {
   edited: "Changed the draft",
   approved: "Approved the order",
   sent: "Marked it as sent",
+  received_part: "Received part of the order",
+  received_all: "Received everything",
   cancelled: "Cancelled the order",
 };
 
