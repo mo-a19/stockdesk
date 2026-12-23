@@ -3,6 +3,7 @@
 import { cn } from "cn";
 import {
   ArrowLeftRight,
+  ChartNoAxesCombined,
   ChevronsUpDown,
   ClipboardList,
   History,
@@ -11,8 +12,11 @@ import {
   MapPin,
   Menu,
   Package,
+  Settings,
   TriangleAlert,
   Truck,
+  UserRound,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -43,6 +47,9 @@ const items: NavItem[] = [
   { href: "/locations", label: "Locations", icon: MapPin, permission: "stock.view", phone: true },
   { href: "/transfers", label: "Transfers", icon: ArrowLeftRight, permission: "stock.view" },
   { href: "/history", label: "Stock history", icon: History, permission: "stock.view" },
+  { href: "/reports", label: "Reports", icon: ChartNoAxesCombined, permission: "reports.view" },
+  { href: "/team", label: "Team", icon: Users, permission: "team.manage" },
+  { href: "/settings", label: "Settings", icon: Settings, permission: "settings.manage" },
 ];
 
 export type NavUser = { name: string; email: string; role: Role; company: string; lowStock: number };
@@ -131,6 +138,12 @@ function UserMenuItems({ user }: { user: NavUser }) {
   return (
     <>
       <DropdownMenuLabel className="truncate font-normal">{user.email}</DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild>
+        <Link href="/account">
+          <UserRound aria-hidden="true" /> Your login
+        </Link>
+      </DropdownMenuItem>
       <DropdownMenuSeparator />
       <ThemeMenuItems />
       <DropdownMenuSeparator />

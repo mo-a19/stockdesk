@@ -34,7 +34,7 @@ function details(count: number, status: OrderStatus): OrderDetails {
 
 it("makes a PDF with one page for a short order and more for a long one", async () => {
   const pages = async (count: number, status: OrderStatus) => {
-    const pdf = await renderOrderPdf({ ...details(count, status), company: "Fernhill Supply Co.", currency: "EUR" });
+    const pdf = await renderOrderPdf({ ...details(count, status), company: { name: "Fernhill Supply Co.", email: "buying@fernhill.example", phone: "", address: "Riverside Road 14\nFernhill 2040", taxNumber: "GB 123", currency: "EUR" } });
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     if (process.env.KEEP_PDF) await writeFile(`${process.env.KEEP_PDF}-${status}.pdf`, pdf);
     return pdf.toString("latin1").match(/\/Type \/Page\b/g)?.length;

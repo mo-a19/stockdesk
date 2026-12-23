@@ -11,6 +11,13 @@ export type Ctx = {
   isDemo: boolean;
 };
 
+/** The demo login is shared by everyone, so some things are switched off there. */
+export function refuseInDemo(ctx: Ctx): void {
+  if (ctx.isDemo) {
+    throw new AppError("forbidden", "This is switched off in the demo. Create your own company to try it.");
+  }
+}
+
 export function requirePermission(ctx: Ctx, permission: Permission): void {
   if (!can(ctx.role, permission)) {
     throw new AppError("forbidden", "Your role doesn't allow this. Ask an admin if you need access.");

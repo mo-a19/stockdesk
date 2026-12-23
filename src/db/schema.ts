@@ -105,6 +105,11 @@ export const workspaces = pgTable("workspaces", {
   id: uuid("id").primaryKey().defaultRandom(),
   name: text("name").notNull(),
   currency: char("currency", { length: 3 }).notNull().default("USD"),
+  /** Company details, printed on purchase orders. */
+  email: text("email").notNull().default(""),
+  phone: text("phone").notNull().default(""),
+  address: text("address").notNull().default(""),
+  taxNumber: text("tax_number").notNull().default(""),
   isDemo: boolean("is_demo").notNull().default(false),
   nextOrderNumber: bigint("next_order_number", { mode: "number" }).notNull().default(1001),
   createdAt: createdAt(),
@@ -129,6 +134,29 @@ export const members = pgTable(
     uniqueIndex("members_user_unique").on(t.userId),
     index("members_workspace_idx").on(t.workspaceId),
   ],
+);
+
+/**
+ * Links to join a company. Only a hash of the link's secret is saved, so a
+ * leaked database can't be used to join. A link works once.
+ */
+export const invites = pgTable(
+  "invites",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: uuid("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    role: roleEnum("role").notNull(),
+    /** Who it is for, written by the admin. */
+    label: text("label").notNull(),
+    createdByName: text("created_by_name").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("invites_workspace_idx").on(t.workspaceId)],
 );
 
 export type Role = (typeof roleEnum.enumValues)[number];

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { Document, Font, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import type { Workspace } from "@/db/schema";
 import { formatMoney } from "@/lib/money";
 import { formatDay, orderName, orderStatusLabels } from "@/lib/orders";
 import { formatQuantity } from "@/lib/stock";
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 44,
   },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 24 },
-  company: { fontSize: 13, fontWeight: 600, flex: 1 },
+  company: { fontSize: 13, fontWeight: 600, lineHeight: 1.3, marginBottom: 4 },
   title: { fontSize: 20, fontWeight: 600, color: green, lineHeight: 1.2 },
   heading: { alignItems: "flex-end" },
   notice: { marginTop: 14, padding: 8, borderWidth: 1, borderColor: line, color: soft },
@@ -67,9 +68,11 @@ const styles = StyleSheet.create({
   },
 });
 
-type Props = OrderDetails & { company: string; currency: string };
+type Company = Pick<Workspace, "name" | "email" | "phone" | "address" | "taxNumber" | "currency">;
+type Props = OrderDetails & { company: Company };
 
-function OrderDocument({ order, supplier, location, items, totalMinor, company, currency }: Props) {
+function OrderDocument({ order, supplier, location, items, totalMinor, company }: Props) {
+  const { currency } = company;
   const name = orderName(order.number);
   const notice =
     order.status === "draft"
@@ -79,14 +82,23 @@ function OrderDocument({ order, supplier, location, items, totalMinor, company, 
         : null;
   const orderedOn = (order.sentAt ?? order.createdAt).toISOString().slice(0, 10);
   return (
-    <Document title={`${name} ${company}`} author={company} creator="StockDesk" producer="StockDesk" language="en">
+    <Document title={`${name} ${company.name}`} author={company.name} creator="StockDesk" producer="StockDesk" language="en">
       <Page size="A4" style={styles.page}>
         <View style={styles.footer} fixed>
           <Text>{`${name}, ${orderStatusLabels[order.status].toLowerCase()}`}</Text>
           <Text render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
         </View>
         <View style={styles.top}>
-          <Text style={styles.company}>{company}</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.company}>{company.name}</Text>
+            {[company.address, company.email, company.phone, company.taxNumber && `Tax number ${company.taxNumber}`]
+              .filter(Boolean)
+              .map((detail) => (
+                <Text key={detail} style={{ color: soft }}>
+                  {detail}
+                </Text>
+              ))}
+          </View>
           <View style={styles.heading}>
             <Text style={styles.title}>Purchase order</Text>
             <Text style={styles.strong}>{name}</Text>
@@ -103,7 +115,7 @@ function OrderDocument({ order, supplier, location, items, totalMinor, company, 
           </View>
           <View style={styles.block}>
             <Text style={styles.label}>Deliver to</Text>
-            <Text style={styles.strong}>{company}</Text>
+            <Text style={styles.strong}>{company.name}</Text>
             <Text>{location.name}</Text>
             {location.address !== "" && <Text>{location.address}</Text>}
           </View>

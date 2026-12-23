@@ -6,10 +6,11 @@ import { hitRateLimit } from "@/server/rate-limit";
 import { changeOrderStatus, createOrder, getOrder, listOrders } from "@/server/services/orders";
 import { receiveOrder } from "@/server/services/receiving";
 import { createLowStockDrafts } from "@/server/services/reorder";
+import { acceptInvite, createInvite, listMembers, removeMember } from "@/server/services/team";
 import { setProductArchived } from "@/server/services/products";
 import { adjustStock, transferStock } from "@/server/services/stock";
 import { createSupplier, saveSupplierProduct } from "@/server/services/suppliers";
-import { createTestCompany } from "../helpers/db";
+import { addTeammate, createTestCompany, createTestUser } from "../helpers/db";
 import { orderInput, supplierInput } from "../helpers/orders";
 import { startPostgres } from "../helpers/postgres";
 import { addLocation, addProduct, adjustment, readStock } from "../helpers/stock";
@@ -147,5 +148,24 @@ describe("many people at the same time", () => {
     const results = await times(8, () => createLowStockDrafts(db, ctx, shop));
     expect(succeeded(results)).toBe(1);
     expect((await listOrders(db, ctx)).total).toBe(1);
+  });
+
+  it("keeps one admin when two admins remove each other, and lets one person use a link", async () => {
+    const other = await addTeammate(db, ctx, "admin");
+    const team = await listMembers(db, ctx);
+    const memberId = (who: Ctx) => team.find((m) => m.userId === who.userId)?.id ?? "";
+    const removals = await Promise.allSettled([
+      removeMember(db, ctx, memberId(other)),
+      removeMember(db, other, memberId(ctx)),
+    ]);
+    expect(succeeded(removals)).toBe(1);
+    const admin = removals[0].status === "fulfilled" ? ctx : other;
+    expect(await listMembers(db, admin)).toHaveLength(1);
+
+    const token = await createInvite(db, admin, { label: "Link", role: "staff" });
+    const people = [];
+    for (let i = 0; i < 6; i++) people.push(await createTestUser(db));
+    expect(succeeded(await Promise.allSettled(people.map((p) => acceptInvite(db, p.id, token))))).toBe(1);
+    expect(await listMembers(db, admin)).toHaveLength(2);
   });
 });

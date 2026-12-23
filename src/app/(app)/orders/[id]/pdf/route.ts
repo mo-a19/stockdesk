@@ -13,7 +13,7 @@ export async function GET(_request: Request, { params }: RouteContext<"/orders/[
   if (!isUuid(id)) notFound();
   try {
     const details = await getOrder(await getDb(), ctx, id);
-    const pdf = await renderOrderPdf({ ...details, company: workspace.name, currency: workspace.currency });
+    const pdf = await renderOrderPdf({ ...details, company: workspace });
     return new Response(new Uint8Array(pdf), {
       headers: {
         "Content-Type": "application/pdf",

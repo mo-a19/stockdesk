@@ -1,7 +1,8 @@
-import { CircleCheck, History, Package } from "lucide-react";
+import { CircleCheck, ClipboardList, History, Package } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { HistoryList } from "@/components/app/history-list";
+import { OrderList } from "@/components/app/orders";
 import { EmptyState, PageHeader, Panel } from "@/components/app/page";
 import { StockBadge, StockGauge } from "@/components/app/stock";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { formatMoney } from "@/lib/money";
 import { can } from "@/lib/permissions";
 import { formatQuantity } from "@/lib/stock";
 import { getDashboard } from "@/server/services/history";
+import { listOrders } from "@/server/services/orders";
 import { requireSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Dashboard" };
@@ -17,6 +19,8 @@ export const metadata: Metadata = { title: "Dashboard" };
 export default async function DashboardPage() {
   const { ctx, workspace } = await requireSession();
   const { totals, low, categories, recent } = await getDashboard(await getDb(), ctx);
+  const orders = await listOrders(await getDb(), ctx, { status: "open", pageSize: 5 });
+  const canOrder = can(ctx.role, "orders.manage");
 
   if (totals.products === 0) {
     return (
@@ -88,7 +92,7 @@ export default async function DashboardPage() {
           action={
             totals.low > 0 && (
               <Button asChild variant="ghost" size="sm">
-                <Link href="/low-stock">{can(ctx.role, "orders.manage") ? "Order these" : "See all"}</Link>
+                <Link href="/low-stock">{canOrder ? "Order these" : "See all"}</Link>
               </Button>
             )
           }
@@ -127,6 +131,36 @@ export default async function DashboardPage() {
           )}
         </Panel>
       </div>
+
+      <Panel
+        className="mt-4 overflow-hidden"
+        title={orders.total > 0 ? `${orders.total} open ${orders.total === 1 ? "order" : "orders"}` : "Open orders"}
+        action={
+          orders.total > 0 && (
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/orders?status=open">See all</Link>
+            </Button>
+          )
+        }
+      >
+        {orders.total === 0 ? (
+          <EmptyState
+            icon={ClipboardList}
+            title={canOrder ? "No open orders" : "Nothing is on its way"}
+            action={
+              canOrder && (
+                <Button asChild variant="outline">
+                  <Link href="/orders/new">New order</Link>
+                </Button>
+              )
+            }
+          >
+            Orders stay here until everything has arrived.
+          </EmptyState>
+        ) : (
+          <OrderList rows={orders.rows} currency={workspace.currency} />
+        )}
+      </Panel>
 
       <Panel
         className="mt-4 overflow-hidden"

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { hashPassword } from "better-auth/crypto";
 import type { Database } from "@/db";
 import {
@@ -35,6 +35,8 @@ export async function restoreDemo(db: Database): Promise<void> {
   const password = await hashPassword(DEMO_PASSWORD);
 
   await db.transaction(async (tx) => {
+    // Two resets at the same moment wait for each other.
+    await tx.execute(sql`select pg_advisory_xact_lock(3050)`);
     // Deleting the workspace also deletes everything that belongs to it.
     await tx.delete(workspaces).where(eq(workspaces.id, DEMO_WORKSPACE_ID));
 
@@ -51,7 +53,15 @@ export async function restoreDemo(db: Database): Promise<void> {
 
     await tx
       .insert(workspaces)
-      .values({ id: DEMO_WORKSPACE_ID, name: "Fernhill Supply Co.", currency: "USD", isDemo: true });
+      .values({
+        id: DEMO_WORKSPACE_ID,
+        name: "Fernhill Supply Co.",
+        email: "buying@fernhill.example",
+        phone: "+1 555 0100",
+        address: "Riverside Road 14\nFernhill 2040",
+        currency: "USD",
+        isDemo: true,
+      });
     await tx
       .insert(members)
       .values(demoUsers.map((user) => ({ workspaceId: DEMO_WORKSPACE_ID, userId: user.id, role: user.role })));

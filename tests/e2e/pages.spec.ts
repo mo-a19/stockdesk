@@ -12,6 +12,7 @@ const publicPages = [
   ["/", "landing"],
   ["/login", "login"],
   ["/signup", "signup"],
+  ["/invite/not-a-real-link", "invite-gone"],
 ];
 
 const areas: Record<string, string[][]> = {
@@ -45,6 +46,15 @@ const areas: Record<string, string[][]> = {
     ["/orders/d3a00000-0000-4000-8000-000500000006/receive", "order-receive"],
     ["/orders/d3a00000-0000-4000-8000-000500000007", "order-received"],
     ["/low-stock", "low-stock"],
+  ],
+  company: [
+    ["/reports", "report-stock"],
+    ["/reports?period=52w", "report-stock-year"],
+    ["/reports/spending", "report-spending"],
+    ["/reports/movers", "report-movers"],
+    ["/team", "team"],
+    ["/settings", "settings"],
+    ["/account", "account"],
   ],
 };
 
@@ -91,6 +101,10 @@ test("staff can adjust stock but can't manage products", async ({ page }) => {
   await page.waitForURL("**/no-access");
   await page.goto("/suppliers");
   await page.waitForURL("**/no-access");
+  for (const path of ["/reports", "/reports/spending", "/reports/movers", "/reports/export", "/team", "/settings"]) {
+    await page.goto(path);
+    await page.waitForURL("**/no-access");
+  }
   await page.goto("/orders");
   // Only orders that are on their way or arrived: no drafts and no approvals.
   await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(10);

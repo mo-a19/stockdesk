@@ -3,17 +3,20 @@
 import { APIError } from "better-auth/api";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { getDb } from "@/db";
+import { z } from "zod";
+import { type Database, getDb } from "@/db";
 import { DEMO_PASSWORD, demoUsers } from "@/lib/demo";
-import { createWorkspaceSchema, signInSchema, signUpSchema } from "@/lib/validation/auth";
+import { createWorkspaceSchema, joinSchema, signInSchema, signUpSchema } from "@/lib/validation/auth";
 import { type ActionResult, parse, toResult } from "../action";
 import { getAuth } from "../auth";
 import { AppError } from "../errors";
 import { clearRateLimit, hitRateLimit } from "../rate-limit";
+import { acceptInvite, findInvite, inviteGone } from "../services/team";
 import { createWorkspace } from "../services/workspaces";
 import { getUser } from "../session";
 
 const MINUTE = 60;
+const inviteToken = z.string().min(1).max(100);
 
 async function clientIp(): Promise<string> {
   const h = await headers();
@@ -43,33 +46,61 @@ export async function signIn(form: FormData): Promise<ActionResult> {
   redirect("/dashboard");
 }
 
+async function limitSignUps(db: Database): Promise<void> {
+  await hitRateLimit(db, { key: `sign-up:ip:${await clientIp()}`, max: 10, windowSeconds: 60 * MINUTE });
+}
+
+async function createLogin(input: { name: string; email: string; password: string }): Promise<string> {
+  const auth = await getAuth();
+  try {
+    const created = await auth.api.signUpEmail({
+      body: { name: input.name, email: input.email, password: input.password },
+      headers: await headers(),
+    });
+    return created.user.id;
+  } catch (error) {
+    if (error instanceof APIError) {
+      throw new AppError("conflict", "Please check the highlighted fields.", {
+        email: "This email already has an account. Try logging in.",
+      });
+    }
+    throw error;
+  }
+}
+
 export async function signUp(form: FormData): Promise<ActionResult> {
   const result = await toResult(async () => {
     const input = parse(signUpSchema, form);
     const db = await getDb();
-    await hitRateLimit(db, {
-      key: `sign-up:ip:${await clientIp()}`,
-      max: 10,
-      windowSeconds: 60 * MINUTE,
-    });
-    const auth = await getAuth();
-    let userId: string;
-    try {
-      const created = await auth.api.signUpEmail({
-        body: { name: input.name, email: input.email, password: input.password },
-        headers: await headers(),
-      });
-      userId = created.user.id;
-    } catch (error) {
-      if (error instanceof APIError) {
-        throw new AppError("conflict", "Please check the highlighted fields.", {
-          email: "This email already has an account. Try logging in.",
-        });
-      }
-      throw error;
-    }
-    // If this fails, the user is sent to /setup at the next page and can finish there.
-    await createWorkspace(db, { userId, companyName: input.companyName });
+    await limitSignUps(db);
+    // If the second step fails, the user is sent to /setup at the next page and can finish there.
+    await createWorkspace(db, { userId: await createLogin(input), companyName: input.companyName });
+  });
+  if (!result.ok) return result;
+  redirect("/dashboard");
+}
+
+/** Creates a login for someone who opened an invite link, and adds them to that company. */
+export async function signUpWithInvite(token: string, form: FormData): Promise<ActionResult> {
+  const result = await toResult(async () => {
+    const input = parse(joinSchema, form);
+    const secret = parse(inviteToken, token);
+    const db = await getDb();
+    await limitSignUps(db);
+    // Checked first, so an old link doesn't leave a login behind.
+    if (!(await findInvite(db, secret))) throw inviteGone();
+    await acceptInvite(db, await createLogin(input), secret);
+  });
+  if (!result.ok) return result;
+  redirect("/dashboard");
+}
+
+/** For someone who is logged in but doesn't belong to a company. */
+export async function joinWithInvite(token: string): Promise<ActionResult> {
+  const user = await getUser();
+  if (!user) redirect("/login");
+  const result = await toResult(async () => {
+    await acceptInvite(await getDb(), user.id, parse(inviteToken, token));
   });
   if (!result.ok) return result;
   redirect("/dashboard");

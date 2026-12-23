@@ -18,6 +18,6 @@ export default defineConfig({
     command: `node -e "fs.rmSync('.data/e2e',{recursive:true,force:true})" && npm run db:seed && npx next start -p ${PORT}`,
     url: `http://localhost:${PORT}/login`,
     timeout: 90_000,
-    env: { LOCAL_DB_NAME: "e2e", DATABASE_URL: "", BETTER_AUTH_URL: `http://localhost:${PORT}` },
+    env: { LOCAL_DB_NAME: "e2e", DATABASE_URL: "", CRON_SECRET: "e2e-secret", BETTER_AUTH_URL: `http://localhost:${PORT}` },
   },
 });
