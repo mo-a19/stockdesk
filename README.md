@@ -144,8 +144,9 @@ You never have to copy a database password. Each deployment creates the tables, 
 
 1. Push this project to your own GitHub repository and import it in Netlify. `netlify.toml` has the build settings.
 2. Add the two environment variables for all deploy contexts.
-3. Open **Data & Storage**, then **Database**, and create a database.
-4. Deploy, open the address and press **Try the demo**.
+3. Deploy, open the address and press **Try the demo**.
+
+Netlify makes the database by itself during the first deployment. It does this because `@netlify/database` is in `package.json`, so keep that package even though the code never imports it.
 
 Deploy previews get their own copy of the database, so testing there never changes the live data. The daily reset (`netlify/functions/reset-demo.mjs`, 04:00 UTC) only runs for the live site.
 
