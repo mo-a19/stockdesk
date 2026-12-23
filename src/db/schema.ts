@@ -5,6 +5,7 @@ import {
   boolean,
   char,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -342,6 +343,201 @@ export const stockMovements = pgTable(
   ],
 );
 
+/* ------------------------------------------------------------------ */
+/* Suppliers and purchase orders                                       */
+/* ------------------------------------------------------------------ */
+
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    name: text("name").notNull(),
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    website: text("website"),
+    address: text("address").notNull().default(""),
+    /** Usual number of days between sending an order and receiving it. */
+    leadTimeDays: integer("lead_time_days"),
+    notes: text("notes").notNull().default(""),
+    archivedAt: timestamp("archived_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("suppliers_workspace_id_unique").on(t.workspaceId, t.id),
+    uniqueIndex("suppliers_name_unique").on(t.workspaceId, lower(t.name)),
+    check("suppliers_lead_time_not_negative", sql`${t.leadTimeDays} >= 0`),
+  ],
+);
+
+export const supplierContacts = pgTable(
+  "supplier_contacts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    supplierId: uuid("supplier_id").notNull(),
+    name: text("name").notNull(),
+    jobTitle: text("job_title").notNull().default(""),
+    email: text("email").notNull().default(""),
+    phone: text("phone").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "supplier_contacts_supplier_fk",
+      columns: [t.workspaceId, t.supplierId],
+      foreignColumns: [suppliers.workspaceId, suppliers.id],
+    }).onDelete("cascade"),
+    index("supplier_contacts_supplier_idx").on(t.workspaceId, t.supplierId),
+  ],
+);
+
+/** Which supplier sells which product, and at what price. */
+export const supplierProducts = pgTable(
+  "supplier_products",
+  {
+    workspaceId: workspaceId(),
+    supplierId: uuid("supplier_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    /** The supplier's own code for the product. */
+    supplierSku: text("supplier_sku").notNull().default(""),
+    costMinor: money("cost_minor").notNull(),
+    /** The supplier to reorder from. At most one per product. */
+    preferred: boolean("preferred").notNull().default(false),
+  },
+  (t) => [
+    primaryKey({ columns: [t.supplierId, t.productId] }),
+    foreignKey({
+      name: "supplier_products_supplier_fk",
+      columns: [t.workspaceId, t.supplierId],
+      foreignColumns: [suppliers.workspaceId, suppliers.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "supplier_products_product_fk",
+      columns: [t.workspaceId, t.productId],
+      foreignColumns: [products.workspaceId, products.id],
+    }).onDelete("cascade"),
+    uniqueIndex("supplier_products_one_preferred").on(t.workspaceId, t.productId).where(sql`${t.preferred}`),
+    check("supplier_products_cost_not_negative", sql`${t.costMinor} >= 0`),
+  ],
+);
+
+export const orderStatusEnum = pgEnum("order_status", [
+  "draft",
+  "approved",
+  "sent",
+  "partly_received",
+  "received",
+  "cancelled",
+]);
+
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    /** Shown as PO-1001. Counts up inside each company. */
+    number: bigint("number", { mode: "number" }).notNull(),
+    supplierId: uuid("supplier_id").notNull(),
+    /** Where the goods should be delivered. */
+    locationId: uuid("location_id").notNull(),
+    status: orderStatusEnum("status").notNull().default("draft"),
+    expectedOn: date("expected_on", { mode: "string" }),
+    /** Printed on the PDF. */
+    notes: text("notes").notNull().default(""),
+    /** Goes up with every change, so nobody approves or overwrites a version they haven't seen. */
+    version: integer("version").notNull().default(1),
+    /** Sent once per form, so a double click can't create two orders. */
+    requestId: uuid("request_id").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    unique("purchase_orders_workspace_id_unique").on(t.workspaceId, t.id),
+    unique("purchase_orders_number_unique").on(t.workspaceId, t.number),
+    unique("purchase_orders_request_unique").on(t.workspaceId, t.requestId),
+    foreignKey({
+      name: "purchase_orders_supplier_fk",
+      columns: [t.workspaceId, t.supplierId],
+      foreignColumns: [suppliers.workspaceId, suppliers.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "purchase_orders_location_fk",
+      columns: [t.workspaceId, t.locationId],
+      foreignColumns: [locations.workspaceId, locations.id],
+    }).onDelete("cascade"),
+    index("purchase_orders_supplier_idx").on(t.workspaceId, t.supplierId),
+    index("purchase_orders_status_idx").on(t.workspaceId, t.status),
+  ],
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    workspaceId: workspaceId(),
+    orderId: uuid("order_id").notNull(),
+    productId: uuid("product_id").notNull(),
+    position: integer("position").notNull(),
+    /** Copied from the product, so an old order keeps saying what was really ordered. */
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    supplierSku: text("supplier_sku").notNull().default(""),
+    quantity: integer("quantity").notNull(),
+    receivedQuantity: integer("received_quantity").notNull().default(0),
+    unitCostMinor: money("unit_cost_minor").notNull(),
+  },
+  (t) => [
+    unique("purchase_order_items_workspace_id_unique").on(t.workspaceId, t.id),
+    unique("purchase_order_items_product_unique").on(t.orderId, t.productId),
+    foreignKey({
+      name: "purchase_order_items_order_fk",
+      columns: [t.workspaceId, t.orderId],
+      foreignColumns: [purchaseOrders.workspaceId, purchaseOrders.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "purchase_order_items_product_fk",
+      columns: [t.workspaceId, t.productId],
+      foreignColumns: [products.workspaceId, products.id],
+    }).onDelete("cascade"),
+    index("purchase_order_items_product_idx").on(t.workspaceId, t.productId),
+    check("purchase_order_items_quantity_positive", sql`${t.quantity} > 0`),
+    check("purchase_order_items_cost_not_negative", sql`${t.unitCostMinor} >= 0`),
+    check(
+      "purchase_order_items_not_over_received",
+      sql`${t.receivedQuantity} >= 0 and ${t.receivedQuantity} <= ${t.quantity}`,
+    ),
+  ],
+);
+
+/** Who did what to an order, and when. */
+export const purchaseOrderEvents = pgTable(
+  "purchase_order_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sequence: bigint("sequence", { mode: "number" }).notNull().generatedAlwaysAsIdentity(),
+    workspaceId: workspaceId(),
+    orderId: uuid("order_id").notNull(),
+    action: text("action").notNull(),
+    userId: text("user_id").notNull(),
+    userName: text("user_name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    foreignKey({
+      name: "purchase_order_events_order_fk",
+      columns: [t.workspaceId, t.orderId],
+      foreignColumns: [purchaseOrders.workspaceId, purchaseOrders.id],
+    }).onDelete("cascade"),
+    index("purchase_order_events_order_idx").on(t.orderId, t.sequence),
+  ],
+);
+
+export type Supplier = typeof suppliers.$inferSelect;
+export type SupplierContact = typeof supplierContacts.$inferSelect;
+export type OrderStatus = (typeof orderStatusEnum.enumValues)[number];
 export type Product = typeof products.$inferSelect;
 export type Location = typeof locations.$inferSelect;
 export type MovementType = (typeof movementTypeEnum.enumValues)[number];

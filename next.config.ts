@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg", "ws"],
+  // The PDF reads its fonts from disk, so they must be part of the deployed app.
+  outputFileTracingIncludes: {
+    "/orders/*/pdf": ["./node_modules/@fontsource/noto-sans/files/noto-sans-{latin,latin-ext,greek,cyrillic}-{400,600}-normal.woff"],
+  },
   poweredByHeader: false,
   devIndicators: false,
   turbopack: {

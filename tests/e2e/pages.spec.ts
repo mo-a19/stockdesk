@@ -8,8 +8,48 @@ async function openDemo(page: Page, role: "Admin" | "Manager" | "Staff") {
   await page.waitForURL("**/dashboard");
 }
 
-for (const [size, viewport] of Object.entries(sizes)) {
-  test(`every page fits and loads without errors on ${size}`, async ({ page }, info) => {
+const publicPages = [
+  ["/", "landing"],
+  ["/login", "login"],
+  ["/signup", "signup"],
+];
+
+const areas: Record<string, string[][]> = {
+  stock: [
+    ["/dashboard", "dashboard"],
+    ["/products", "products"],
+    ["/products?q=zzz", "products-none"],
+    ["/products/new", "product-new"],
+    ["/products/import", "product-import"],
+    ["/products/d3a00000-0000-4000-8000-000200000000", "missing"],
+    ["/products/d3a00000-0000-4000-8000-000200000001", "product"],
+    ["/products/d3a00000-0000-4000-8000-000200000001/edit", "product-edit"],
+    ["/locations", "locations"],
+    ["/locations/d3a00000-0000-4000-8000-000100000002", "location"],
+    ["/transfers", "transfers"],
+    ["/transfers/new", "transfer-new"],
+    ["/history", "history"],
+  ],
+  purchasing: [
+    ["/suppliers", "suppliers"],
+    ["/suppliers/new", "supplier-new"],
+    ["/suppliers/d3a00000-0000-4000-8000-000400000001", "supplier"],
+    ["/suppliers/d3a00000-0000-4000-8000-000400000001/edit", "supplier-edit"],
+    ["/orders", "orders"],
+    ["/orders?status=received", "orders-none"],
+    ["/orders/new?supplier=d3a00000-0000-4000-8000-000400000002", "order-new"],
+    ["/orders/d3a00000-0000-4000-8000-000500000002", "order-late"],
+    ["/orders/d3a00000-0000-4000-8000-000500000004", "order-approved"],
+    ["/orders/d3a00000-0000-4000-8000-000500000005/edit", "order-edit"],
+  ],
+};
+
+const runs = Object.entries(sizes).flatMap(([size, viewport]) =>
+  Object.entries(areas).map(([area, pages]) => ({ size, viewport, area, pages })),
+);
+
+for (const { size, viewport, area, pages } of runs) {
+  test(`${area} pages fit and load without errors on ${size}`, async ({ page }, info) => {
     const problems: string[] = [];
     page.on("console", (message) => message.type() === "error" && problems.push(`${page.url()}: ${message.text()}`));
     page.on("pageerror", (error) => problems.push(`${page.url()}: ${error.message}`));
@@ -24,23 +64,9 @@ for (const [size, viewport] of Object.entries(sizes)) {
       await page.screenshot({ path: info.outputPath(`${name}.png`) });
     }
 
-    await check("/", "landing");
-    await check("/login", "login");
-    await check("/signup", "signup");
+    if (area === "stock") for (const [path, name] of publicPages) await check(path, name);
     await openDemo(page, "Admin");
-    await check("/dashboard", "dashboard");
-    await check("/products", "products");
-    await check("/products?q=zzz", "products-none");
-    await check("/products/new", "product-new");
-    await check("/products/import", "product-import");
-    await check("/products/d3a00000-0000-4000-8000-000200000000", "missing");
-    await check("/products/d3a00000-0000-4000-8000-000200000001", "product");
-    await check("/products/d3a00000-0000-4000-8000-000200000001/edit", "product-edit");
-    await check("/locations", "locations");
-    await check("/locations/d3a00000-0000-4000-8000-000100000002", "location");
-    await check("/transfers", "transfers");
-    await check("/transfers/new", "transfer-new");
-    await check("/history", "history");
+    for (const [path, name] of pages) await check(path, name);
     // The page for a missing product is a real 404, which the browser logs.
     expect(problems.filter((p) => !p.includes("404"))).toEqual([]);
   });
@@ -54,6 +80,14 @@ test("staff can adjust stock but can't manage products", async ({ page }) => {
   await page.waitForURL("**/no-access");
   await page.goto("/transfers/new");
   await page.waitForURL("**/no-access");
+  await page.goto("/suppliers");
+  await page.waitForURL("**/no-access");
+  await page.goto("/orders");
+  // Only the orders that are on their way: no drafts and no approvals.
+  await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "New order" })).toHaveCount(0);
+  await page.goto("/orders/d3a00000-0000-4000-8000-000500000002");
+  await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
   await page.goto("/products/d3a00000-0000-4000-8000-000200000001");
   await expect(page.getByRole("button", { name: "Adjust stock" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Edit" })).toHaveCount(0);

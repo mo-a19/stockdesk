@@ -22,14 +22,19 @@ export function ConfirmButton({
   title,
   description,
   confirmLabel,
+  cancelLabel = "Cancel",
   success,
+  icon,
   children,
 }: {
   action: () => Promise<ActionResult>;
   title: string;
   description: string;
   confirmLabel: string;
+  cancelLabel?: string;
   success: string;
+  /** A small button with only an icon. Give it a hidden text label. */
+  icon?: boolean;
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -44,7 +49,9 @@ export function ConfirmButton({
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button variant="outline">{children}</Button>
+        <Button variant={icon ? "ghost" : "outline"} size={icon ? "icon" : "default"}>
+          {children}
+        </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -53,7 +60,7 @@ export function ConfirmButton({
         </AlertDialogHeader>
         <FormError>{error}</FormError>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <SubmitButton
             type="button"
             pending={pending}

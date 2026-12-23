@@ -4,6 +4,7 @@ import { locations, type Product, products, stockLevels } from "@/db/schema";
 import type { ProductInput } from "@/lib/validation/products";
 import { type Ctx, requirePermission } from "../context";
 import { AppError, isUniqueViolation, notFound } from "../errors";
+import { openOrderNumbers, openOrdersMessage } from "./open-orders";
 
 export const PAGE_SIZE = 25;
 
@@ -149,6 +150,10 @@ export async function setProductArchived(db: Database, ctx: Ctx, id: string, arc
         "conflict",
         `You still have ${product.totalQuantity} in stock. Remove the stock first, then archive the product.`,
       );
+    }
+    if (archived) {
+      const open = await openOrderNumbers(tx, ctx, { productId: id });
+      if (open.length > 0) throw new AppError("conflict", openOrdersMessage("This product is", open));
     }
     await tx
       .update(products)

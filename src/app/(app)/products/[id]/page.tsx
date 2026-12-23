@@ -16,6 +16,7 @@ import { archiveProduct } from "@/server/actions/products";
 import { orNotFound } from "@/server/page";
 import { listMovements } from "@/server/services/history";
 import { getProduct, getStockByLocation } from "@/server/services/products";
+import { listProductSuppliers } from "@/server/services/suppliers";
 import { requireSession } from "@/server/session";
 
 export const metadata: Metadata = { title: "Product" };
@@ -27,6 +28,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const product = await orNotFound(id, () => getProduct(db, ctx, id));
   const locations = await getStockByLocation(db, ctx, id);
   const history = await listMovements(db, ctx, { productId: id, pageSize: 10 });
+
+  const suppliers = can(ctx.role, "suppliers.manage") ? await listProductSuppliers(db, ctx, id) : [];
 
   const { currency } = workspace;
   const archived = product.archivedAt !== null;
@@ -150,6 +153,24 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           )}
         </Panel>
       </div>
+
+      {suppliers.length > 0 && (
+        <Panel className="mt-4" title="Suppliers">
+          <ul className="divide-y">
+            {suppliers.map((supplier) => (
+              <li key={supplier.supplierId} className="flex items-center justify-between gap-4 px-4 py-2.5 sm:px-5">
+                <span className="min-w-0">
+                  <Link href={`/suppliers/${supplier.supplierId}`} className="font-medium hover:underline">
+                    {supplier.name}
+                  </Link>
+                  {supplier.preferred && <span className="text-sm text-muted-foreground"> (reorder here)</span>}
+                </span>
+                <span className="font-medium tabular-nums">{formatMoney(supplier.costMinor, currency)}</span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
 
       <Panel
         className="mt-4 overflow-hidden"

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { parseMoney } from "@/lib/money";
 
-const amount = (currency: string) =>
+export const amount = (currency: string) =>
   z
     .string()
     .trim()
@@ -14,7 +14,7 @@ const amount = (currency: string) =>
       return value;
     });
 
-const wholeNumber = z
+export const wholeNumber = z
   .string()
   .trim()
   .regex(/^\d{1,9}$/, "Enter a whole number, 0 or more.")

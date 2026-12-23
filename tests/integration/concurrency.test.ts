@@ -3,9 +3,12 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Database } from "@/db";
 import type { Ctx } from "@/server/context";
 import { hitRateLimit } from "@/server/rate-limit";
+import { changeOrderStatus, createOrder, getOrder, listOrders } from "@/server/services/orders";
 import { setProductArchived } from "@/server/services/products";
 import { adjustStock, transferStock } from "@/server/services/stock";
+import { createSupplier } from "@/server/services/suppliers";
 import { createTestCompany } from "../helpers/db";
+import { orderInput, supplierInput } from "../helpers/orders";
 import { startPostgres } from "../helpers/postgres";
 import { addLocation, addProduct, adjustment, readStock } from "../helpers/stock";
 
@@ -88,5 +91,23 @@ describe("many people at the same time", () => {
   it("counts login attempts correctly when they arrive together", async () => {
     const results = await times(20, () => hitRateLimit(db, { key: "parallel", max: 5, windowSeconds: 60 }));
     expect(succeeded(results)).toBe(5);
+  });
+
+  it("gives every new order its own number, and repeated forms only one", async () => {
+    const supplier = await createSupplier(db, ctx, supplierInput());
+    const input = orderInput(supplier, shop, [[product, 1, 100n]]);
+    const same = randomUUID();
+    const results = await times(20, (i) => createOrder(db, ctx, i % 2 ? same : randomUUID(), input));
+    expect(succeeded(results)).toBe(20);
+    const { rows } = await listOrders(db, ctx, { pageSize: 50 });
+    expect(rows.map((r) => r.number)).toEqual(Array.from({ length: 11 }, (_, i) => 1011 - i));
+  });
+
+  it("approves or cancels an order, never both", async () => {
+    const supplier = await createSupplier(db, ctx, supplierInput());
+    const id = await createOrder(db, ctx, randomUUID(), orderInput(supplier, shop, [[product, 1, 100n]]));
+    const results = await times(10, (i) => changeOrderStatus(db, ctx, id, 1, i % 2 ? "approved" : "cancelled"));
+    expect(succeeded(results)).toBe(1);
+    expect((await getOrder(db, ctx, id)).events).toHaveLength(2);
   });
 });

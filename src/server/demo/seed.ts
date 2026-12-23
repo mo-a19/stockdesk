@@ -6,15 +6,22 @@ import {
   locations,
   members,
   products,
+  purchaseOrderEvents,
+  purchaseOrderItems,
+  purchaseOrders,
   stockLevels,
   stockMovements,
+  supplierContacts,
+  supplierProducts,
+  suppliers,
   transferItems,
   transfers,
   users,
   workspaces,
 } from "@/db/schema";
 import { DEMO_PASSWORD, demoUsers } from "@/lib/demo";
-import { simulateDemo } from "./simulate";
+import { demoPurchasing } from "./orders";
+import { demoId, simulateDemo } from "./simulate";
 
 export const DEMO_WORKSPACE_ID = "d3a00000-0000-4000-8000-000000000001";
 
@@ -47,7 +54,8 @@ export async function restoreDemo(db: Database): Promise<void> {
       .insert(members)
       .values(demoUsers.map((user) => ({ workspaceId: DEMO_WORKSPACE_ID, userId: user.id, role: user.role })));
 
-    const data = simulateDemo(DEMO_WORKSPACE_ID, new Date());
+    const now = new Date();
+    const data = simulateDemo(DEMO_WORKSPACE_ID, now);
     await tx.insert(locations).values(data.locations);
     await tx.insert(products).values(data.products);
     await tx.insert(stockLevels).values(data.stockLevels);
@@ -57,5 +65,17 @@ export async function restoreDemo(db: Database): Promise<void> {
     for (let i = 0; i < data.stockMovements.length; i += 500) {
       await tx.insert(stockMovements).values(data.stockMovements.slice(i, i + 500));
     }
+
+    const purchasing = demoPurchasing(DEMO_WORKSPACE_ID, now, demoId);
+    await tx.insert(suppliers).values(purchasing.suppliers);
+    await tx.insert(supplierContacts).values(purchasing.contacts);
+    await tx.insert(supplierProducts).values(purchasing.links);
+    await tx.insert(purchaseOrders).values(purchasing.orders);
+    await tx.insert(purchaseOrderItems).values(purchasing.items);
+    await tx.insert(purchaseOrderEvents).values(purchasing.events);
+    await tx
+      .update(workspaces)
+      .set({ nextOrderNumber: purchasing.nextOrderNumber })
+      .where(eq(workspaces.id, DEMO_WORKSPACE_ID));
   });
 }

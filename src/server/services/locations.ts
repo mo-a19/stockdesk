@@ -4,6 +4,7 @@ import { type Location, locations, products, stockLevels } from "@/db/schema";
 import type { LocationInput } from "@/lib/validation/products";
 import { type Ctx, requirePermission } from "../context";
 import { AppError, isUniqueViolation, notFound } from "../errors";
+import { openOrderNumbers, openOrdersMessage } from "./open-orders";
 
 /** All locations with how much they hold. Locations in use come first. */
 export async function listLocations(db: Database, ctx: Ctx) {
@@ -128,6 +129,8 @@ export async function setLocationArchived(db: Database, ctx: Ctx, id: string, ar
       if (!all.some((row) => row.id !== id && !row.archivedAt)) {
         throw new AppError("conflict", "You need at least one location in use.");
       }
+      const open = await openOrderNumbers(tx, ctx, { locationId: id });
+      if (open.length > 0) throw new AppError("conflict", openOrdersMessage("This location is", open));
     }
     await tx
       .update(locations)

@@ -10,7 +10,7 @@ const DAYS_OF_HISTORY = 90;
 type Insert<T extends { $inferInsert: unknown }> = T["$inferInsert"];
 
 /** Fixed ids, so that links to demo pages keep working after a reset. */
-const demoId = (group: number, index: number) =>
+export const demoId = (group: number, index: number) =>
   `d3a00000-0000-4000-8000-${String(group).padStart(4, "0")}${String(index + 1).padStart(8, "0")}`;
 
 /** A small random generator that always gives the same numbers for the same seed. */
