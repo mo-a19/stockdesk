@@ -1,4 +1,5 @@
 import { Check, Minus, Plus } from "lucide-react";
+import { cn } from "cn";
 import type { Metadata } from "next";
 import Link from "next/link";
 import dashboardDark from "@/assets/landing/dashboard-dark.webp";
@@ -27,8 +28,8 @@ import { can, type Permission, roleLabels } from "@/lib/permissions";
 export const metadata: Metadata = { title: { absolute: "StockDesk: inventory and purchase orders" } };
 
 const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-8";
+const tints = ["bg-(--tint-peach)", "bg-(--tint-lilac)", "bg-(--tint-sky)"];
 const heading = "text-3xl leading-tight font-semibold tracking-tight sm:text-4xl";
-const wide = "(min-width: 1152px) 1088px, 100vw";
 const half = "(min-width: 1024px) 640px, (min-width: 640px) 100vw, 170vw";
 
 const links = [
@@ -110,9 +111,9 @@ const questions = [
 
 export default function LandingPage() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <div className="dark bg-[oklch(0.225_0.034_170)] text-foreground">
-        <header className={`${wrap} flex items-center justify-between gap-4 py-4`}>
+    <div className="landing flex min-h-dvh flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-20 border-b border-border/60 bg-background/85 backdrop-blur-md">
+        <div className={`${wrap} flex items-center justify-between gap-4 py-3`}>
           <Logo />
           <nav aria-label="Page sections" className="hidden items-center gap-1 lg:flex">
             {links.map(([href, label]) => (
@@ -124,48 +125,52 @@ export default function LandingPage() {
           <Button asChild variant="outline">
             <Link href="/login">Log in</Link>
           </Button>
-        </header>
-      </div>
+        </div>
+      </header>
 
-      <main className="flex-1">
-        <div className="dark bg-[oklch(0.225_0.034_170)] text-foreground">
-          <section className={`${wrap} pt-14 pb-56 sm:pt-20 sm:pb-72 lg:pb-96`}>
-          <h1 className="max-w-4xl text-[2.75rem] leading-[1.05] font-semibold tracking-[-0.03em] sm:text-6xl lg:text-7xl">
-            Know what you have and what it really cost.
-          </h1>
-          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:gap-16">
-            <p className="max-w-xl text-lg text-muted-foreground sm:text-xl">
-              StockDesk keeps stock, purchase orders and deliveries together, for small businesses with more than one
-              stockroom.
+      <main className="flex-1 overflow-x-clip">
+        <section className="pt-16 sm:pt-20">
+          <div className={`${wrap} text-center`}>
+            <h1 className="enter mx-auto max-w-5xl text-[2.75rem] leading-[1.03] font-semibold tracking-[-0.035em] sm:text-6xl lg:text-[5.25rem]">
+              Run your stockroom without the spreadsheet
+            </h1>
+            <p className="enter mx-auto mt-6 max-w-2xl text-lg text-muted-foreground [--delay:80ms] sm:text-xl">
+              See what you have in every location, order before it runs out, and know what each piece really cost you.
             </p>
-            <div>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <TryDemoButton className="w-full bg-sidebar-primary px-5 text-sidebar-primary-foreground hover:bg-sidebar-primary/85" />
-                <Button asChild size="lg" variant="outline" className="px-5">
-                  <Link href="/signup">Create a company</Link>
-                </Button>
+            <div className="enter mt-9 flex flex-col justify-center gap-3 [--delay:160ms] sm:flex-row sm:items-start">
+              <TryDemoButton className="w-full px-6" />
+              <Button asChild size="lg" variant="outline" className="px-6">
+                <Link href="/signup">Create a company</Link>
+              </Button>
+            </div>
+            <p className="mt-4 text-sm text-muted-foreground">The demo opens right away, without an account.</p>
+          </div>
+
+          <div className="mx-auto mt-14 w-full max-w-[88rem] sm:px-6">
+            <div className="relative bg-(--tint-sky) px-4 max-sm:overflow-hidden pt-10 sm:rounded-3xl sm:px-10 sm:pt-16 lg:px-24">
+              <div className="scroll-flatten hidden origin-top sm:block">
+                <Screenshot
+                  light={dashboardLight}
+                  dark={dashboardDark}
+                  alt="The StockDesk dashboard with stock value, products to reorder and open orders"
+                  sizes="(min-width: 1408px) 1168px, 100vw"
+                  className="rounded-b-none border-b-0 shadow-2xl shadow-black/20"
+                />
               </div>
-              <p className="mt-3 text-sm text-muted-foreground">The demo opens right away, without an account.</p>
+              <div className="mx-auto max-w-72 sm:absolute sm:right-4 sm:-bottom-10 sm:w-44 lg:right-8 lg:w-60">
+                <div className="scroll-drift">
+                  <Screenshot
+                    light={phoneLight}
+                    dark={phoneDark}
+                    alt="The StockDesk dashboard on a phone"
+                    sizes="288px"
+                    className="enter-pop rounded-3xl shadow-2xl shadow-black/30 [--delay:500ms] max-sm:rounded-b-none max-sm:border-b-0"
+                  />
+                </div>
+              </div>
             </div>
           </div>
-          </section>
-        </div>
-        <div className={`${wrap} -mt-44 sm:-mt-60 lg:-mt-80`}>
-          <Screenshot
-            light={dashboardLight}
-            dark={dashboardDark}
-            alt="The StockDesk dashboard with stock value, products to reorder and open orders"
-            sizes={wide}
-            className="hidden shadow-2xl shadow-black/25 sm:block"
-          />
-          <Screenshot
-            light={phoneLight}
-            dark={phoneDark}
-            alt="The StockDesk dashboard on a phone"
-            sizes="288px"
-            className="mx-auto max-w-72 rounded-3xl shadow-2xl shadow-black/25 sm:hidden"
-          />
-        </div>
+        </section>
 
         <section id="cost" className={`${wrap} grid gap-10 py-20 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
           <div>
@@ -178,7 +183,9 @@ export default function LandingPage() {
               Move the sliders. This example uses the same calculation as the app.
             </p>
           </div>
-          <CostCalculator />
+          <div className="scroll-rise">
+            <CostCalculator />
+          </div>
         </section>
 
         <section id="how" className="border-y bg-card">
@@ -188,7 +195,7 @@ export default function LandingPage() {
               {steps.map(({ title, text, points, image }, i) => (
                 <li key={title} className={`grid items-center gap-8 lg:gap-16 ${i % 2 ? "lg:grid-cols-[7fr_4fr]" : "lg:grid-cols-[4fr_7fr]"}`}>
                   <div className={i % 2 ? "lg:order-last" : undefined}>
-                    <p className="text-lg font-semibold text-primary">Step {i + 1}</p>
+                    <p className="text-lg font-semibold text-muted-foreground">Step {i + 1}</p>
                     <h3 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h3>
                     <p className="mt-4 text-lg text-muted-foreground">{text}</p>
                     <ul className="mt-6 space-y-2.5">
@@ -200,7 +207,9 @@ export default function LandingPage() {
                       ))}
                     </ul>
                   </div>
-                  <Screenshot {...image} zoom sizes={half} className={i % 2 ? "lg:order-first" : undefined} />
+                  <Panel tint={tints[i]} className={i % 2 ? "lg:order-first" : undefined}>
+                    <Screenshot {...image} zoom sizes={half} />
+                  </Panel>
                 </li>
               ))}
             </ol>
@@ -213,21 +222,19 @@ export default function LandingPage() {
             <Feature
               title="Stock in every place"
               text="One product, all its locations, with the average cost and the level where you want a warning."
+              tint="bg-(--tint-sky)"
               image={{ light: productLight, dark: productDark, alt: "A product with its stock in three locations" }}
             />
             <Feature
               title="A record of every change"
               text="Sales, deliveries, transfers and corrections, with the person and the quantity before and after."
+              tint="bg-(--tint-lilac)"
               image={{ light: historyLight, dark: historyDark, alt: "The stock history with the quantity before and after" }}
             />
             <div className="grid items-center gap-8 border-t pt-14 lg:col-span-2 lg:grid-cols-[7fr_4fr] lg:gap-16">
-              <Screenshot
-                zoom
-                light={reportLight}
-                dark={reportDark}
-                alt="The stock value report with a chart of the last 13 weeks"
-                sizes={half}
-              />
+              <Panel tint="bg-(--tint-peach)">
+                <Screenshot zoom light={reportLight} dark={reportDark} alt="The stock value report with a chart of the last 13 weeks" sizes={half} />
+              </Panel>
               <div>
                 <h3 className="text-2xl font-semibold tracking-tight">Reports that answer real questions</h3>
                 <dl className="mt-6 space-y-5">
@@ -255,7 +262,7 @@ export default function LandingPage() {
           </dl>
         </section>
 
-        <section id="team" className="dark bg-[oklch(0.225_0.034_170)] text-foreground">
+        <section id="team" className="dark landing bg-background text-foreground">
           <div className={`${wrap} grid gap-12 py-20 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
             <div>
               <h2 className={heading}>Everyone sees what they need</h2>
@@ -289,7 +296,7 @@ export default function LandingPage() {
                         <td key={role} className="text-center">
                           <Icon
                             aria-hidden="true"
-                            className={`mx-auto size-5 ${allowed ? "text-sidebar-primary" : "text-muted-foreground/60"}`}
+                            className={`mx-auto size-5 ${allowed ? "text-foreground" : "text-muted-foreground/60"}`}
                           />
                           <span className="sr-only">{allowed ? "Yes" : "No"}</span>
                         </td>
@@ -306,7 +313,7 @@ export default function LandingPage() {
           <h2 className={`${heading} max-w-2xl`}>Careful with your numbers</h2>
           <dl className="mt-12 grid gap-x-16 gap-y-10 sm:grid-cols-2">
             {promises.map(([title, text]) => (
-              <div key={title} className="border-t-2 border-primary pt-5">
+              <div key={title} className="scroll-rise border-t-2 border-primary pt-5">
                 <dt className="text-xl font-semibold tracking-tight">{title}</dt>
                 <dd className="mt-2 text-lg text-muted-foreground">{text}</dd>
               </div>
@@ -334,20 +341,18 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className="dark bg-[oklch(0.225_0.034_170)] text-foreground">
-          <div className={`${wrap} grid gap-10 py-20 sm:py-28 lg:grid-cols-[1fr_auto] lg:items-end`}>
-            <div>
-              <h2 className="max-w-2xl text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
-                Look around a shop that is already running
-              </h2>
-              <p className="mt-5 max-w-xl text-lg text-muted-foreground">
-                The demo is a made-up shop with 40 products, 3 locations, 6 suppliers and three months of history. Change
-                anything you like.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <TryDemoButton className="w-full bg-sidebar-primary px-5 text-sidebar-primary-foreground hover:bg-sidebar-primary/85" />
-              <Button asChild size="lg" variant="outline" className="px-5">
+        <section className="mx-auto w-full max-w-[88rem] py-6 sm:px-6">
+          <div className="scroll-rise bg-(--tint-lilac) px-4 py-20 text-center sm:rounded-3xl sm:py-28">
+            <h2 className="mx-auto max-w-3xl text-4xl leading-tight font-semibold tracking-[-0.03em] sm:text-6xl">
+              Look around a shop that is already running
+            </h2>
+            <p className="mx-auto mt-6 max-w-xl text-lg">
+              The demo is a made-up shop with 40 products, 3 locations, 6 suppliers and three months of history. Change
+              anything you like.
+            </p>
+            <div className="mt-9 flex flex-col justify-center gap-3 sm:flex-row sm:items-start">
+              <TryDemoButton className="w-full px-6" />
+              <Button asChild size="lg" variant="outline" className="px-6">
                 <Link href="/signup">Create a company</Link>
               </Button>
             </div>
@@ -377,17 +382,32 @@ export default function LandingPage() {
 function Feature({
   title,
   text,
+  tint,
   image,
 }: {
   title: string;
   text: string;
+  tint: string;
   image: Pick<React.ComponentProps<typeof Screenshot>, "light" | "dark" | "alt">;
 }) {
   return (
     <div>
-      <Screenshot {...image} zoom sizes="(min-width: 1024px) 528px, (min-width: 640px) 100vw, 170vw" />
+      <Panel tint={tint}>
+        <Screenshot {...image} zoom sizes="(min-width: 1024px) 528px, (min-width: 640px) 100vw, 170vw" />
+      </Panel>
       <h3 className="mt-6 text-2xl font-semibold tracking-tight">{title}</h3>
       <p className="mt-2 text-lg text-muted-foreground">{text}</p>
+    </div>
+  );
+}
+
+/** A soft colour behind a screenshot. The picture slides up into it while you scroll. */
+function Panel({ tint, className, children }: { tint: string; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={cn("overflow-hidden rounded-2xl pt-6 pl-6 sm:rounded-3xl sm:pt-10 sm:pl-10", tint, className)}>
+      <div className="scroll-picture origin-bottom-right *:rounded-none *:rounded-tl-xl *:border-r-0 *:border-b-0 *:shadow-xl *:shadow-black/10">
+        {children}
+      </div>
     </div>
   );
 }
