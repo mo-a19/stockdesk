@@ -22,7 +22,7 @@ export function Screenshot({
   className?: string;
 }) {
   const shared = { sizes, placeholder: "blur" as const };
-  const size = cn("h-auto w-full", zoom && "max-sm:w-[170%] max-sm:max-w-none");
+  const size = cn("h-auto w-full", zoom && "max-sm:w-[145%] max-sm:max-w-none");
   return (
     <div className={cn("overflow-hidden rounded-xl border bg-background", className)}>
       <Image {...shared} alt={alt} src={light} className={cn(size, "dark:hidden")} />

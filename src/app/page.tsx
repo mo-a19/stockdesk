@@ -12,6 +12,8 @@ import orderDark from "@/assets/landing/order-dark.webp";
 import orderLight from "@/assets/landing/order-light.webp";
 import phoneDark from "@/assets/landing/phone-dark.webp";
 import phoneLight from "@/assets/landing/phone-light.webp";
+import phoneProductDark from "@/assets/landing/phone-product-dark.webp";
+import phoneProductLight from "@/assets/landing/phone-product-light.webp";
 import productDark from "@/assets/landing/product-dark.webp";
 import productLight from "@/assets/landing/product-light.webp";
 import receiveDark from "@/assets/landing/receive-dark.webp";
@@ -23,6 +25,8 @@ import { TryDemoButton } from "@/components/app/demo-buttons";
 import { Logo } from "@/components/app/logo";
 import { Screenshot } from "@/components/app/screenshot";
 import { Button } from "@/components/ui/button";
+import { shareAmount } from "@/lib/landed-cost";
+import { formatMoney } from "@/lib/money";
 import { can, type Permission, roleLabels } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: { absolute: "StockDesk: inventory and purchase orders" } };
@@ -30,7 +34,7 @@ export const metadata: Metadata = { title: { absolute: "StockDesk: inventory and
 const wrap = "mx-auto w-full max-w-6xl px-4 sm:px-8";
 const tints = ["bg-(--tint-peach)", "bg-(--tint-lilac)", "bg-(--tint-sky)"];
 const heading = "text-3xl leading-tight font-semibold tracking-tight sm:text-4xl";
-const half = "(min-width: 1024px) 640px, (min-width: 640px) 100vw, 170vw";
+const half = "(min-width: 1024px) 640px, (min-width: 640px) 100vw, 145vw";
 
 const links = [
   ["#cost", "Real cost"],
@@ -61,15 +65,6 @@ const steps = [
   },
 ];
 
-const more = [
-  ["CSV import", "Bring in your product list. You see which rows have mistakes before anything is saved."],
-  ["CSV export", "Download your products and every report, and open them in a spreadsheet."],
-  ["Transfers", "Move goods between locations. Both sides change at the same moment."],
-  ["Suppliers", "Keep contacts, delivery times, agreed prices and past orders in one place."],
-  ["Phone and desktop", "Count stock on your phone in the stockroom and plan orders at your desk."],
-  ["Light and dark", "Pick one, or let StockDesk follow your device."],
-];
-
 const abilities: [string, Permission][] = [
   ["See stock and its history", "stock.view"],
   ["Adjust stock and receive deliveries", "orders.receive"],
@@ -81,12 +76,9 @@ const abilities: [string, Permission][] = [
 ];
 const roles = ["admin", "manager", "staff"] as const;
 
-const promises = [
-  ["Stock can't go below zero", "If two people take the last piece at the same time, only one of them succeeds."],
-  ["Every cent is accounted for", "Shipping and duty are split so the parts always add up to the exact total."],
-  ["Nothing changes silently", "Each change keeps who, when, why, and the number before and after."],
-  ["Your company stays separate", "Every company has its own space. Other companies can't open your data."],
-];
+const shippingMinor = 4275n;
+const split = shareAmount(shippingMinor, [26160n, 28320n]);
+const usd = (amount: bigint) => formatMoney(amount, "USD");
 
 const questions = [
   [
@@ -147,7 +139,7 @@ export default function LandingPage() {
           </div>
 
           <div className="mx-auto mt-14 w-full max-w-[88rem] sm:px-6">
-            <div className="relative bg-(--tint-sky) px-4 max-sm:overflow-hidden pt-10 sm:rounded-3xl sm:px-10 sm:pt-16 lg:px-24">
+            <div className="relative bg-(--tint-sky) px-4 max-sm:overflow-hidden pt-10 sm:rounded-3xl sm:pr-28 sm:pl-6 sm:pt-12 lg:pr-48 lg:pl-12 lg:pt-14">
               <div className="scroll-flatten hidden origin-top sm:block">
                 <Screenshot
                   light={dashboardLight}
@@ -157,14 +149,21 @@ export default function LandingPage() {
                   className="rounded-b-none border-b-0 shadow-2xl shadow-black/20"
                 />
               </div>
-              <div className="mx-auto max-w-72 sm:absolute sm:right-4 sm:-bottom-10 sm:w-44 lg:right-8 lg:w-60">
+              <Screenshot
+                light={phoneLight}
+                dark={phoneDark}
+                alt="The StockDesk dashboard on a phone"
+                sizes="288px"
+                className="mx-auto max-h-96 max-w-72 rounded-3xl rounded-b-none border-b-0 shadow-2xl shadow-black/30 sm:hidden"
+              />
+              <div className="absolute right-5 -bottom-10 hidden w-40 sm:block lg:right-10 lg:w-60">
                 <div className="scroll-drift">
                   <Screenshot
-                    light={phoneLight}
-                    dark={phoneDark}
-                    alt="The StockDesk dashboard on a phone"
-                    sizes="288px"
-                    className="enter-pop rounded-3xl shadow-2xl shadow-black/30 [--delay:500ms] max-sm:rounded-b-none max-sm:border-b-0"
+                    light={phoneProductLight}
+                    dark={phoneProductDark}
+                    alt="A product on a phone, with its stock in three locations"
+                    sizes="240px"
+                    className="enter-pop rounded-3xl shadow-2xl shadow-black/30 [--delay:500ms]"
                   />
                 </div>
               </div>
@@ -172,7 +171,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="cost" className={`${wrap} grid gap-10 py-20 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
+        <section id="cost" className={`${wrap} grid gap-10 py-14 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
           <div>
             <h2 className={heading}>The price on the order isn&apos;t what you paid</h2>
             <p className="mt-5 text-lg text-muted-foreground">
@@ -189,16 +188,16 @@ export default function LandingPage() {
         </section>
 
         <section id="how" className="border-y bg-card">
-          <div className={`${wrap} py-20 sm:py-28`}>
+          <div className={`${wrap} py-14 sm:py-28`}>
             <h2 className={`${heading} max-w-2xl`}>From nearly empty to back on the shelf</h2>
-            <ol className="mt-14 space-y-20 sm:space-y-28">
+            <ol className="mt-10 space-y-14 sm:mt-14 sm:space-y-28">
               {steps.map(({ title, text, points, image }, i) => (
                 <li key={title} className={`grid items-center gap-8 lg:gap-16 ${i % 2 ? "lg:grid-cols-[7fr_4fr]" : "lg:grid-cols-[4fr_7fr]"}`}>
                   <div className={i % 2 ? "lg:order-last" : undefined}>
                     <p className="text-lg font-semibold text-muted-foreground">Step {i + 1}</p>
                     <h3 className="mt-1 text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h3>
                     <p className="mt-4 text-lg text-muted-foreground">{text}</p>
-                    <ul className="mt-6 space-y-2.5">
+                    <ul className="mt-6 space-y-2.5 max-sm:hidden">
                       {points.map((point) => (
                         <li key={point} className="flex gap-3">
                           <Check aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -216,7 +215,7 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section id="features" className={`${wrap} py-20 sm:py-28`}>
+        <section id="features" className={`${wrap} py-14 sm:py-28`}>
           <h2 className={`${heading} max-w-2xl`}>Every number has a story you can check</h2>
           <div className="mt-12 grid gap-x-8 gap-y-14 lg:grid-cols-2">
             <Feature
@@ -237,7 +236,7 @@ export default function LandingPage() {
               </Panel>
               <div>
                 <h3 className="text-2xl font-semibold tracking-tight">Reports that answer real questions</h3>
-                <dl className="mt-6 space-y-5">
+                <dl className="mt-5 space-y-2 sm:mt-6 sm:space-y-5">
                   {[
                     ["What is my stock worth?", "The value per day and per category, at what you paid."],
                     ["Where does the money go?", "Spending per supplier, with shipping and duty shown apart."],
@@ -245,25 +244,17 @@ export default function LandingPage() {
                   ].map(([question, answer]) => (
                     <div key={question}>
                       <dt className="font-semibold">{question}</dt>
-                      <dd className="mt-1 text-muted-foreground">{answer}</dd>
+                      <dd className="mt-1 text-muted-foreground max-sm:hidden">{answer}</dd>
                     </div>
                   ))}
                 </dl>
               </div>
             </div>
           </div>
-          <dl className="mt-16 grid gap-x-10 gap-y-8 border-t pt-10 sm:grid-cols-2 lg:grid-cols-3">
-            {more.map(([title, text]) => (
-              <div key={title}>
-                <dt className="font-semibold">{title}</dt>
-                <dd className="mt-1 text-muted-foreground">{text}</dd>
-              </div>
-            ))}
-          </dl>
         </section>
 
         <section id="team" className="dark landing bg-background text-foreground">
-          <div className={`${wrap} grid gap-12 py-20 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
+          <div className={`${wrap} grid gap-12 py-14 sm:py-28 lg:grid-cols-[5fr_7fr] lg:gap-16`}>
             <div>
               <h2 className={heading}>Everyone sees what they need</h2>
               <p className="mt-5 text-lg text-muted-foreground">
@@ -286,7 +277,7 @@ export default function LandingPage() {
               <tbody className="divide-y">
                 {abilities.map(([label, permission]) => (
                   <tr key={permission}>
-                    <th scope="row" className="py-3.5 pr-3 font-normal">
+                    <th scope="row" className="py-2.5 pr-3 font-normal max-sm:text-sm sm:py-3.5">
                       {label}
                     </th>
                     {roles.map((role) => {
@@ -309,20 +300,48 @@ export default function LandingPage() {
           </div>
         </section>
 
-        <section className={`${wrap} py-20 sm:py-28`}>
+        <section className={`${wrap} py-14 sm:py-28`}>
           <h2 className={`${heading} max-w-2xl`}>Careful with your numbers</h2>
-          <dl className="mt-12 grid gap-x-16 gap-y-10 sm:grid-cols-2">
-            {promises.map(([title, text]) => (
-              <div key={title} className="scroll-rise border-t-2 border-primary pt-5">
-                <dt className="text-xl font-semibold tracking-tight">{title}</dt>
-                <dd className="mt-2 text-lg text-muted-foreground">{text}</dd>
-              </div>
-            ))}
-          </dl>
+          <div className="mt-10 grid gap-4 sm:mt-12 sm:gap-6 lg:grid-cols-2">
+            <Tile
+              tint="bg-(--tint-lilac)"
+              title="Stock can't go below zero"
+              text="When two people take the last piece at the same time, only one of them succeeds."
+            >
+              <Row left="Priya sells 1 doormat" right="Saved" ok />
+              <Row left="Teo sells 1 doormat" right="None left" />
+            </Tile>
+            <Tile
+              tint="bg-(--tint-sky)"
+              title="Every cent is accounted for"
+              text="Shipping and duty are split so the parts always add up to the exact total."
+            >
+              <Row left="Olive wood boards" right={usd(split[0])} />
+              <Row left="Glass storage jars" right={usd(split[1])} />
+              <Row left="Together" right={usd(shippingMinor)} strong />
+            </Tile>
+            <Tile
+              tint="bg-(--tint-peach)"
+              title="Mistakes are caught before they count"
+              text="Import your products from a CSV file. You see every problem before anything is saved."
+            >
+              <Row left="Line 2: Stoneware mug" right="Ready" ok />
+              <Row left="Line 3: Serving bowl" right="Check the price" />
+            </Tile>
+            <Tile
+              tint="bg-(--tint-lilac)"
+              className="max-sm:hidden"
+              title="Both sides move together"
+              text="A transfer leaves one location and arrives in the other at the same moment."
+            >
+              <Row left="Riverside warehouse" right="103 → 83" />
+              <Row left="High Street shop" right="0 → 20" />
+            </Tile>
+          </div>
         </section>
 
         <section id="questions" className="border-t bg-card">
-          <div className={`${wrap} grid gap-10 py-20 sm:py-28 lg:grid-cols-[4fr_7fr] lg:gap-16`}>
+          <div className={`${wrap} grid gap-10 py-14 sm:py-28 lg:grid-cols-[4fr_7fr] lg:gap-16`}>
             <h2 className={heading}>Questions</h2>
             <div className="divide-y border-y">
               {questions.map(([question, answer], i) => (
@@ -393,7 +412,7 @@ function Feature({
   return (
     <div>
       <Panel tint={tint}>
-        <Screenshot {...image} zoom sizes="(min-width: 1024px) 528px, (min-width: 640px) 100vw, 170vw" />
+        <Screenshot {...image} sizes="(min-width: 1024px) 528px, 100vw" />
       </Panel>
       <h3 className="mt-6 text-2xl font-semibold tracking-tight">{title}</h3>
       <p className="mt-2 text-lg text-muted-foreground">{text}</p>
@@ -409,5 +428,42 @@ function Panel({ tint, className, children }: { tint: string; className?: string
         {children}
       </div>
     </div>
+  );
+}
+
+/** A statement with a small example of it. */
+function Tile({
+  tint,
+  className,
+  title,
+  text,
+  children,
+}: {
+  tint: string;
+  className?: string;
+  title: string;
+  text: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("scroll-rise flex flex-col justify-between gap-8 rounded-2xl p-6 sm:rounded-3xl sm:p-10", tint, className)}>
+      <div>
+        <h3 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h3>
+        <p className="mt-2">{text}</p>
+      </div>
+      <ul className="divide-y rounded-xl bg-card px-4 text-sm shadow-lg shadow-black/5 sm:px-5 sm:text-base">{children}</ul>
+    </div>
+  );
+}
+
+function Row({ left, right, ok, strong }: { left: string; right: string; ok?: boolean; strong?: boolean }) {
+  return (
+    <li className={cn("flex items-center justify-between gap-4 py-3", strong && "font-semibold")}>
+      {left}
+      <span className={cn("flex shrink-0 items-center gap-1.5 font-medium", ok && "text-success", strong && "font-semibold")}>
+        {ok && <Check aria-hidden="true" className="size-4" />}
+        {right}
+      </span>
+    </li>
   );
 }

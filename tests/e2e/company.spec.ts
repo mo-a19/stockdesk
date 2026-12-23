@@ -118,5 +118,5 @@ test("demo limits, report files and the protected daily reset", async ({ page, r
   expect((await request.get(reset, { headers: { authorization: "Bearer wrong" } })).status()).toBe(401);
   expect((await request.get(reset, { headers: { authorization: "Bearer e2e-secret" } })).status()).toBe(200);
   await page.goto("/orders");
-  await expect(page.getByText("13 orders")).toBeVisible();
+  await expect(page.getByText("22 orders")).toBeVisible();
 });

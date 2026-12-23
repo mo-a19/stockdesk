@@ -54,6 +54,7 @@ export function simulateDemo(workspaceId: string, now: Date, deliveries: DemoDel
         costMinor: BigInt(cost),
         reorderLevel,
         reorderQuantity,
+        imageUrl: `/demo/${sku.toLowerCase()}.svg`,
         totalQuantity: 0,
         stockValueMinor: 0n,
         createdAt: new Date(now.getTime() - (DAYS_OF_HISTORY + 1) * DAY),

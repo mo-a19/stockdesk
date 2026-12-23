@@ -166,14 +166,12 @@
   }
 }
 
-/* The landing page has its own calm colours, so the app in the screenshots stands out. */
+/* The landing and login pages have their own calm colours. Buttons keep the green of the app. */
 .landing {
   --background: oklch(0.99 0.001 260);
   --foreground: oklch(0.19 0.008 260);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.19 0.008 260);
-  --primary: oklch(0.21 0.01 260);
-  --primary-foreground: oklch(0.99 0 0);
   --muted: oklch(0.965 0.002 260);
   --muted-foreground: oklch(0.46 0.01 260);
   --border: oklch(0.91 0.004 260);
@@ -188,8 +186,6 @@
   --foreground: oklch(0.96 0.002 260);
   --card: oklch(0.195 0.005 260);
   --card-foreground: oklch(0.96 0.002 260);
-  --primary: oklch(0.96 0.002 260);
-  --primary-foreground: oklch(0.19 0.008 260);
   --muted: oklch(0.24 0.006 260);
   --muted-foreground: oklch(0.74 0.008 260);
   --border: oklch(0.31 0.006 260);
@@ -245,7 +241,7 @@
 }
 @keyframes flatten {
   from {
-    transform: perspective(1400px) rotateX(9deg) scale(0.97);
+    transform: perspective(1400px) rotateX(9deg) scale(0.93);
   }
 }
 @keyframes rise {

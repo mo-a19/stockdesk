@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import { useState } from "react";
 import { landedCosts } from "@/lib/landed-cost";
 import { divideRounded, formatMoney } from "@/lib/money";
@@ -12,7 +13,7 @@ const delivery = [
 ];
 const goods = delivery.reduce((sum, item) => sum + item.unitCostMinor * BigInt(item.quantity), 0n);
 
-const margin = (price: bigint, cost: bigint) => `${Math.round((Number(price - cost) / Number(price)) * 100)}%`;
+const margin = (price: bigint, cost: bigint) => Math.round((Number(price - cost) / Number(price)) * 100);
 
 /** Works out a sample delivery with the same code that books real ones. */
 export function CostCalculator() {
@@ -31,37 +32,62 @@ export function CostCalculator() {
         {delivery.map((item, i) => {
           const each = divideRounded(costs[i].totalMinor, BigInt(item.quantity));
           return (
-            <li key={item.name} className="p-5 sm:px-7">
-              <div className="flex items-end justify-between gap-4">
-                <div>
-                  <h3 className="font-semibold">{item.name}</h3>
-                  <p className="text-sm text-muted-foreground">
-                    {item.quantity} pieces at {usd(item.unitCostMinor)}, sold for {usd(item.priceMinor)}
-                  </p>
-                </div>
-                <p className="text-right">
-                  <span className="block text-2xl font-semibold tracking-tight sm:text-3xl">{usd(each)}</span>
-                  <span className="text-sm text-muted-foreground">real cost each</span>
-                </p>
-              </div>
-              <dl className="mt-4 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <dt className="text-muted-foreground">Margin on the order price</dt>
-                  <dd className="font-medium">{margin(item.priceMinor, item.unitCostMinor)}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted-foreground">Margin on the real cost</dt>
-                  <dd className="font-medium">{margin(item.priceMinor, each)}</dd>
-                </div>
+            <li key={item.name} className={cn("p-5 sm:px-7", i > 0 && "max-sm:hidden")}>
+              <h3 className="text-lg font-semibold">{item.name}</h3>
+              <p className="text-sm text-muted-foreground">
+                {item.quantity} pieces at {usd(item.unitCostMinor)}, sold for {usd(item.priceMinor)}
+              </p>
+              <dl className="mt-4 grid grid-cols-2 gap-5 sm:gap-8">
+                <Margin label="Margin on paper" percent={margin(item.priceMinor, item.unitCostMinor)}>
+                  at {usd(item.unitCostMinor)} each
+                </Margin>
+                <Margin label="Real margin" percent={margin(item.priceMinor, each)} real>
+                  at {usd(each)} each
+                </Margin>
               </dl>
             </li>
           );
         })}
       </ul>
-      <p className="border-t bg-muted px-5 py-4 text-sm sm:px-7" aria-live="polite">
+      <p className="border-t bg-muted px-5 py-4 text-sm max-sm:hidden sm:px-7" aria-live="polite">
         Goods {usd(goods)}, plus {usd(total - goods)} to get them here. Together{" "}
         <span className="font-semibold">{usd(total)}</span>.
       </p>
+    </div>
+  );
+}
+
+function Margin({
+  label,
+  percent,
+  real,
+  children,
+}: {
+  label: string;
+  percent: number;
+  real?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-sm font-medium">{label}</dt>
+      <dd>
+        <span
+          className={cn(
+            "block text-4xl font-semibold tracking-tight sm:text-5xl",
+            real ? "text-primary" : "text-muted-foreground",
+          )}
+        >
+          {percent}%
+        </span>
+        <span aria-hidden="true" className="mt-3 block h-2.5 rounded-full bg-muted">
+          <span
+            className={cn("block h-full rounded-full", real ? "bg-primary" : "bg-muted-foreground/45")}
+            style={{ width: `${Math.max(0, percent)}%` }}
+          />
+        </span>
+        <span className="mt-2 block text-sm text-muted-foreground">{children}</span>
+      </dd>
     </div>
   );
 }

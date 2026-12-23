@@ -116,7 +116,7 @@ test("staff can adjust stock but can't manage products", async ({ page }) => {
   }
   await page.goto("/orders");
   // Only orders that are on their way or arrived: no drafts and no approvals.
-  await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(10);
+  await expect(page.getByRole("link", { name: /^PO-/ })).toHaveCount(19);
   await expect(page.getByRole("link", { name: "New order" })).toHaveCount(0);
   await page.goto("/orders/d3a00000-0000-4000-8000-000500000002");
   await expect(page.getByRole("button", { name: "Cancel order" })).toHaveCount(0);
@@ -161,5 +161,5 @@ test("the cost example on the home page follows its sliders", async ({ page }) =
   await page.getByLabel("Shipping").fill("0");
   await page.getByLabel("Import duty").fill("0");
   await expect(page.getByText("Together $544.80.")).toBeVisible();
-  await expect(page.getByText("$21.80", { exact: true })).toBeVisible();
+  await expect(page.getByText("at $21.80 each").nth(1)).toBeVisible();
 });

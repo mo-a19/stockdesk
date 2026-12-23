@@ -25,7 +25,15 @@ const imageUrl = z
   .trim()
   .max(2000)
   .transform((text) => text || null)
-  .pipe(z.url({ protocol: /^https?$/, message: "Enter a full web address that starts with https://" }).nullable());
+  .pipe(
+    z
+      .union([
+        // The demo company's own pictures, in public/demo.
+        z.string().regex(/^\/demo\/[a-z0-9-]+\.svg$/),
+        z.url({ protocol: /^https?$/ }),
+      ], "Enter a full web address that starts with https://")
+      .nullable(),
+  );
 
 /** Rules for one product. Used by both the form and the CSV import. */
 export const productSchema = (currency: string) =>
