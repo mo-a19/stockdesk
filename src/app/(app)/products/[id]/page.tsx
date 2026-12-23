@@ -5,6 +5,7 @@ import { AdjustDialog } from "@/components/app/adjust-dialog";
 import { ConfirmButton } from "@/components/app/confirm-button";
 import { HistoryList } from "@/components/app/history-list";
 import { EmptyState, PageHeader, Panel } from "@/components/app/page";
+import { ReorderForecast } from "@/components/app/reorder-forecast";
 import { ProductThumb } from "@/components/app/product-thumb";
 import { StockBadge, StockGauge } from "@/components/app/stock";
 import { Button } from "@/components/ui/button";
@@ -16,6 +17,7 @@ import { archiveProduct } from "@/server/actions/products";
 import { orNotFound } from "@/server/page";
 import { listMovements } from "@/server/services/history";
 import { getProduct, getStockByLocation } from "@/server/services/products";
+import { getReorderFacts } from "@/server/services/reorder";
 import { listProductSuppliers } from "@/server/services/suppliers";
 import { requireSession } from "@/server/session";
 
@@ -29,6 +31,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
   const locations = await getStockByLocation(db, ctx, id);
   const history = await listMovements(db, ctx, { productId: id, pageSize: 10 });
 
+  const reorder = product.archivedAt ? null : await getReorderFacts(db, ctx, product);
   const suppliers = can(ctx.role, "suppliers.manage") ? await listProductSuppliers(db, ctx, id) : [];
 
   const { currency } = workspace;
@@ -153,6 +156,8 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
           )}
         </Panel>
       </div>
+
+      {reorder && <ReorderForecast facts={reorder} canOrder={can(ctx.role, "orders.manage")} />}
 
       {suppliers.length > 0 && (
         <Panel className="mt-4" title="Suppliers">

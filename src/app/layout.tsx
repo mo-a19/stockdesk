@@ -9,7 +9,7 @@ const mono = IBM_Plex_Mono({ variable: "--font-mono", weight: ["400", "500"], su
 
 export const metadata: Metadata = {
   title: { default: "StockDesk", template: "%s · StockDesk" },
-  description: "Inventory and purchase orders for small businesses with more than one stockroom.",
+  description: "Inventory and purchase orders for small businesses, with reorder forecasts and the real cost of every product.",
 };
 
 export const viewport: Viewport = {
