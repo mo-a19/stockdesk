@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
+const onNetlify = process.env.NETLIFY === "true";
+
 const nextConfig: NextConfig = {
+  // Netlify only tells the build where it runs. This saves it for the running app.
+  env: onNetlify
+    ? {
+        HOSTED_ON: "netlify",
+        NETLIFY_APP_URL: (process.env.CONTEXT === "production" ? process.env.URL : process.env.DEPLOY_PRIME_URL) ?? "",
+      }
+    : {},
   serverExternalPackages: ["@electric-sql/pglite", "pg", "ws"],
   // The PDF reads its fonts from disk, so they must be part of the deployed app.
   outputFileTracingIncludes: {

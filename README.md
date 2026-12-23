@@ -127,29 +127,38 @@ How it keeps the numbers right:
 
 ## Put it online
 
-Vercel and Neon both have free plans that are enough for this app. You never have to copy a database password.
+You need two long random texts. Run this once for each:
 
-1. Push this project to your own GitHub repository.
-2. In [Vercel](https://vercel.com/new), import the repository. Before you press Deploy, add these environment variables for **Production**:
-   - `BETTER_AUTH_SECRET`: a long random text
-   - `CRON_SECRET`: another long random text, letters and numbers only
+```
+node -e "console.log(crypto.randomBytes(32).toString('hex'))"
+```
 
-   Run this once for each to make one:
+They go into these environment variables, on either host:
 
-   ```
-   node -e "console.log(crypto.randomBytes(32).toString('hex'))"
-   ```
+- `BETTER_AUTH_SECRET`: signs the login sessions
+- `CRON_SECRET`: protects the daily demo reset
 
-3. Press Deploy. **This first try fails**, because there is no database yet.
-4. In the Vercel project, open **Storage**, choose **Neon** and create a free database. Connect it to **Production** only. This adds `DATABASE_URL` for you.
-5. Open **Deployments** and redeploy. The build creates the tables and the demo company by itself.
-6. Open the address and press **Try the demo**.
+You never have to copy a database password. Each deployment creates the tables, and the demo company if it is missing.
 
-Using your own domain? Also set `BETTER_AUTH_URL` to its full address, such as `https://stock.example.com`, and redeploy.
+### Netlify
 
-The demo is reset by `/api/cron/reset-demo`, which only answers to `CRON_SECRET`. `vercel.json` runs it once a day, between 04:00 and 05:00 UTC on the free plan. If you ever delete the demo company, the next deployment creates it again.
+1. Push this project to your own GitHub repository and import it in Netlify. `netlify.toml` has the build settings.
+2. Add the two environment variables for all deploy contexts.
+3. Open **Data & Storage**, then **Database**, and create a database.
+4. Deploy, open the address and press **Try the demo**.
 
-Preview deployments for other branches fail on purpose, because they have no database. Deploy from `main`.
+Deploy previews get their own copy of the database, so testing there never changes the live data. The daily reset (`netlify/functions/reset-demo.mjs`, 04:00 UTC) only runs for the live site.
+
+### Vercel
+
+1. Push this project to your own GitHub repository and import it in [Vercel](https://vercel.com/new).
+2. Add the two environment variables for **Production** and press Deploy. **This first try fails**, because there is no database yet.
+3. Open **Storage**, choose **Neon**, create a free database and connect it to **Production** only. This adds `DATABASE_URL` for you.
+4. Redeploy, open the address and press **Try the demo**.
+
+`vercel.json` runs the daily reset between 04:00 and 05:00 UTC on the free plan. Preview deployments fail on purpose, because they have no database.
+
+Using your own domain? Also set `BETTER_AUTH_URL` to its full address, such as `https://stock.example.com`, and deploy again.
 
 ## Known limits
 

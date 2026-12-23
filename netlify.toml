@@ -1,0 +1,6 @@
+[build]
+  command = "npm run db:seed -- --if-missing && npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "24"

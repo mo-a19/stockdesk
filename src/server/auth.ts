@@ -5,9 +5,10 @@ import { nextCookies } from "better-auth/next-js";
 import { type Database, getDb } from "@/db";
 import * as schema from "@/db/schema";
 
-/** On Vercel the address is known, so BETTER_AUTH_URL is only needed for another domain. */
+/** Netlify and Vercel tell us the address, so BETTER_AUTH_URL is only needed for another domain. */
 function appUrl(): string {
   if (process.env.BETTER_AUTH_URL) return process.env.BETTER_AUTH_URL;
+  if (process.env.NETLIFY_APP_URL) return process.env.NETLIFY_APP_URL;
   const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
   return domain ? `https://${domain}` : "http://localhost:3000";
 }
@@ -15,7 +16,7 @@ function appUrl(): string {
 function createAuth(db: Database) {
   const secret = process.env.BETTER_AUTH_SECRET;
   if (!secret) {
-    throw new Error("BETTER_AUTH_SECRET is missing. Run `npm run setup`, or add it to .env.local or the Vercel project settings.");
+    throw new Error("BETTER_AUTH_SECRET is missing. Run `npm run setup`, or add it to .env.local or your hosting settings.");
   }
   return betterAuth({
     secret,
@@ -29,18 +30,15 @@ function createAuth(db: Database) {
   });
 }
 
-let auth: Promise<ReturnType<typeof createAuth>> | undefined;
+let current: { db: Database; auth: ReturnType<typeof createAuth> } | undefined;
 
 /**
  * Better Auth is only used from our own server actions. We do not expose its
  * public /api/auth routes, so rate limits and demo rules can't be bypassed.
  */
-export function getAuth() {
-  auth ??= getDb()
-    .then(createAuth)
-    .catch((error) => {
-      auth = undefined;
-      throw error;
-    });
-  return auth;
+export async function getAuth() {
+  const db = await getDb();
+  // The database connection can be replaced while the app runs (see getDb).
+  if (current?.db !== db) current = { db, auth: createAuth(db) };
+  return current.auth;
 }

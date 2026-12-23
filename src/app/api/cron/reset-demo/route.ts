@@ -8,7 +8,10 @@ export const maxDuration = 60;
 
 const hash = (text: string) => createHash("sha256").update(text).digest();
 
-/** Vercel Cron calls this once a day (see vercel.json) and sends CRON_SECRET. Nobody else can. */
+/**
+ * Called once a day by netlify/functions/reset-demo.mjs or by Vercel Cron (vercel.json).
+ * Both send CRON_SECRET. Nobody else can use it.
+ */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
   const sent = request.headers.get("authorization") ?? "";

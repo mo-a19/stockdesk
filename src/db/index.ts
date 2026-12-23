@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { onNetlify, onVercel } from "../lib/hosting";
 import * as schema from "./schema";
 
 /** One type for every driver, and for transactions too. */
@@ -13,12 +14,18 @@ const migrationsFolder = path.join(process.cwd(), "drizzle");
 
 function pickDriver(url: string | undefined): Driver {
   if (!url) return "pglite";
+  if (url === process.env.NETLIFY_DB_URL && process.env.NETLIFY_DB_DRIVER === "serverless") return "neon";
   return new URL(url).hostname.endsWith(".neon.tech") ? "neon" : "postgres";
+}
+
+/** Your own DATABASE_URL, or the database that Netlify made for this app. */
+export function databaseUrl(): string | undefined {
+  return process.env.DATABASE_URL || process.env.NETLIFY_DB_URL || undefined;
 }
 
 /**
  * Opens a database connection.
- * - no DATABASE_URL: PGlite, saved in .data/pglite
+ * - no address: PGlite, saved in .data/pglite
  * - a Neon address: Neon's WebSocket driver, which supports real transactions
  * - anything else: the normal Postgres driver (Docker, tests)
  */
@@ -29,8 +36,8 @@ export async function connect(
   const driver = pickDriver(url);
 
   if (driver === "pglite") {
-    if (process.env.VERCEL) {
-      throw new Error("DATABASE_URL is not set. Add it in the Vercel project settings.");
+    if (onVercel || onNetlify) {
+      throw new Error("There is no database yet. Create one in your hosting settings, then deploy again.");
     }
     // The end-to-end tests use another folder, so they never touch your own data.
     const dir = path.join(process.cwd(), ".data", process.env.LOCAL_DB_NAME || "pglite");
@@ -61,7 +68,7 @@ export async function connect(
     }
     const pool = new Pool({ connectionString: url, max: 10, idleTimeoutMillis: 5000 });
     pool.on("error", reportLostConnection);
-    if (process.env.VERCEL) {
+    if (onVercel) {
       // Vercel pauses the app between visits. This closes unused connections before it does.
       const { attachDatabasePool } = await import("@vercel/functions");
       attachDatabasePool(pool);
@@ -120,12 +127,32 @@ function isRunning(pid: number): boolean {
 }
 
 // Kept on globalThis so hot reloading in development does not open it twice.
-const store = globalThis as unknown as { __stockdeskDb?: Promise<Connection> };
+type Open = { url: string | undefined; usedAt: number; connection: Promise<Connection> };
+const store = globalThis as unknown as { __stockdeskDb?: Open };
+
+const PAUSE = 60_000;
 
 export async function getDb(): Promise<Database> {
-  store.__stockdeskDb ??= connect(process.env.DATABASE_URL || undefined).catch((error) => {
-    store.__stockdeskDb = undefined;
+  const url = databaseUrl();
+  const now = Date.now();
+  let open = store.__stockdeskDb;
+
+  // Netlify pauses the app between visits. Its old connections may be dead by then, and
+  // the database address can change, so after a quiet minute we start with a new connection.
+  if (open && onNetlify && (open.url !== url || now - open.usedAt > PAUSE)) {
+    void open.connection.then((old) => old.close()).catch(() => undefined);
+    open = undefined;
+  }
+
+  if (!open) {
+    open = { url, usedAt: now, connection: connect(url) };
+    store.__stockdeskDb = open;
+  }
+  open.usedAt = now;
+  try {
+    return (await open.connection).db;
+  } catch (error) {
+    if (store.__stockdeskDb === open) store.__stockdeskDb = undefined;
     throw error;
-  });
-  return (await store.__stockdeskDb).db;
+  }
 }

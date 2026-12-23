@@ -9,6 +9,7 @@ import { DEMO_PASSWORD, demoUsers } from "@/lib/demo";
 import { createWorkspaceSchema, joinSchema, signInSchema, signUpSchema } from "@/lib/validation/auth";
 import { type ActionResult, parse, toResult } from "../action";
 import { getAuth } from "../auth";
+import { visitorAddress } from "@/lib/hosting";
 import { AppError } from "../errors";
 import { clearRateLimit, hitRateLimit } from "../rate-limit";
 import { acceptInvite, findInvite, inviteGone } from "../services/team";
@@ -19,9 +20,7 @@ const MINUTE = 60;
 const inviteToken = z.string().min(1).max(100);
 
 async function clientIp(): Promise<string> {
-  const h = await headers();
-  // On Vercel these headers are set by the platform and can't be faked by visitors.
-  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0].trim() ?? "local";
+  return visitorAddress(await headers());
 }
 
 export async function signIn(form: FormData): Promise<ActionResult> {
